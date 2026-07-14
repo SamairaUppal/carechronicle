@@ -31,6 +31,13 @@ Provide 5–7 specific, thoughtful questions the patient should bring to their n
 Remember: You are helping the patient understand their report, not diagnosing or prescribing. Always remind them to discuss findings with their healthcare provider.`;
 
 // POST /analyze-report — upload a medical report and get a structured analysis (SSE streaming)
+const LANG_INSTRUCTIONS: Record<string, string> = {
+  en: "",
+  hi: "\n\nIMPORTANT: Respond entirely in Hindi (हिन्दी) using Devanagari script.",
+  es: "\n\nIMPORTANT: Respond entirely in Spanish (Español).",
+  zh: "\n\nIMPORTANT: Respond entirely in Simplified Chinese (简体中文).",
+};
+
 router.post(
   "/analyze-report",
   upload.single("file"),
@@ -39,6 +46,9 @@ router.post(
       res.status(400).json({ error: "No file provided" });
       return;
     }
+
+    const lang = (req.query.lang as string) || "en";
+    const langInstruction = LANG_INSTRUCTIONS[lang] ?? "";
 
     const assistantId = getAssistantId();
     if (!isReady() || !assistantId) {
@@ -85,7 +95,7 @@ router.post(
       // Send the analysis request
       await openai.beta.threads.messages.create(threadId, {
         role: "user",
-        content: ANALYSIS_PROMPT,
+        content: ANALYSIS_PROMPT + langInstruction,
         attachments: [
           {
             file_id: uploadedFileId,

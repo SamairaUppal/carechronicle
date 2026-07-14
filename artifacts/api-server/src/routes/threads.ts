@@ -68,6 +68,13 @@ router.get("/threads/:threadId/messages", async (req: Request, res: Response) =>
   }
 });
 
+const LANG_INSTRUCTIONS: Record<string, string> = {
+  en: "",
+  hi: "\n\nIMPORTANT: You must respond entirely in Hindi (हिन्दी) using Devanagari script. Do not use English in your response.",
+  es: "\n\nIMPORTANT: You must respond entirely in Spanish (Español). Do not use English in your response.",
+  zh: "\n\nIMPORTANT: You must respond entirely in Simplified Chinese (简体中文). Do not use English in your response.",
+};
+
 // POST /threads/:threadId/messages — send message with SSE streaming
 router.post("/threads/:threadId/messages", async (req: Request, res: Response) => {
   const threadId = req.params.threadId as string;
@@ -75,6 +82,8 @@ router.post("/threads/:threadId/messages", async (req: Request, res: Response) =
     content: string;
     fileIds?: string[];
   };
+  const lang = (req.query.lang as string) || "en";
+  const langInstruction = LANG_INSTRUCTIONS[lang] ?? "";
 
   const assistantId = getAssistantId();
   if (!assistantId) {
@@ -104,7 +113,7 @@ router.post("/threads/:threadId/messages", async (req: Request, res: Response) =
 
     await openai.beta.threads.messages.create(threadId, {
       role: "user",
-      content,
+      content: langInstruction ? content + langInstruction : content,
       ...(attachments.length > 0 ? { attachments } : {}),
     });
 

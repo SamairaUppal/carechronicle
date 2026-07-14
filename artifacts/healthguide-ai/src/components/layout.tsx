@@ -1,17 +1,69 @@
-import React from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { Link, useLocation } from "wouter";
-import { MessageSquare, Clock, BookOpen, Moon, Sun, Activity, FileText } from "lucide-react";
+import { MessageSquare, Clock, BookOpen, Moon, Sun, Activity, FileText, ChevronDown } from "lucide-react";
 import { useTheme } from "./theme-provider";
+import { useI18n, LANGUAGES, type Lang } from "@/lib/i18n";
+
+function LanguagePicker() {
+  const { lang, setLang, t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const current = LANGUAGES.find(l => l.code === lang)!;
+
+  useEffect(() => {
+    function handler(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        onClick={() => setOpen(o => !o)}
+        className="flex items-center gap-2 px-3 py-2.5 w-full rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors text-sm"
+      >
+        <span className="text-base leading-none">{current.flag}</span>
+        <span className="flex-1 text-left">{current.native}</span>
+        <ChevronDown className={`w-3.5 h-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+
+      {open && (
+        <div className="absolute bottom-full left-0 right-0 mb-1 bg-popover border border-border/60 rounded-lg shadow-xl overflow-hidden z-50">
+          {LANGUAGES.map(l => (
+            <button
+              key={l.code}
+              onClick={() => { setLang(l.code as Lang); setOpen(false); }}
+              className={`flex items-center gap-3 w-full px-3 py-2.5 text-sm transition-colors text-left
+                ${lang === l.code
+                  ? "bg-primary/10 text-primary font-medium"
+                  : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                }`}
+            >
+              <span className="text-base leading-none">{l.flag}</span>
+              <div className="flex flex-col">
+                <span className="font-medium leading-tight">{l.native}</span>
+                {l.native !== l.label && <span className="text-xs opacity-60">{l.label}</span>}
+              </div>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const { theme, setTheme } = useTheme();
+  const { t } = useI18n();
 
   const navItems = [
-    { href: "/", label: "Chat", icon: MessageSquare },
-    { href: "/reports", label: "Reports", icon: FileText },
-    { href: "/timeline", label: "Timeline", icon: Clock },
-    { href: "/dictionary", label: "Dictionary", icon: BookOpen },
+    { href: "/",           label: t.nav.chat,       icon: MessageSquare },
+    { href: "/reports",    label: t.nav.reports,    icon: FileText },
+    { href: "/timeline",   label: t.nav.timeline,   icon: Clock },
+    { href: "/dictionary", label: t.nav.dictionary, icon: BookOpen },
   ];
 
   return (
@@ -43,13 +95,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
             );
           })}
         </nav>
-        <div className="p-4 border-t border-border/50">
+        <div className="p-4 border-t border-border/50 space-y-1">
+          <LanguagePicker />
           <button
             onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
             className="flex items-center gap-3 px-3 py-2.5 w-full rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
           >
             {theme === "dark" ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
-            <span>{theme === "dark" ? "Light Mode" : "Dark Mode"}</span>
+            <span>{theme === "dark" ? t.theme.light : t.theme.dark}</span>
           </button>
         </div>
       </aside>
@@ -62,12 +115,15 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <Activity className="w-5 h-5" />
             <span>HealthGuide AI</span>
           </Link>
-          <button
-            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-            className="p-2 rounded-md text-muted-foreground hover:bg-secondary transition-colors"
-          >
-            {theme === "dark" ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
-          </button>
+          <div className="flex items-center gap-1">
+            <MobileLangPicker />
+            <button
+              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+              className="p-2 rounded-md text-muted-foreground hover:bg-secondary transition-colors"
+            >
+              {theme === "dark" ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+            </button>
+          </div>
         </header>
 
         {/* Page Content */}
@@ -94,6 +150,50 @@ export function Layout({ children }: { children: React.ReactNode }) {
           })}
         </nav>
       </div>
+    </div>
+  );
+}
+
+function MobileLangPicker() {
+  const { lang, setLang } = useI18n();
+  const current = LANGUAGES.find(l => l.code === lang)!;
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handler(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        onClick={() => setOpen(o => !o)}
+        className="p-2 rounded-md text-muted-foreground hover:bg-secondary transition-colors text-base leading-none"
+      >
+        {current.flag}
+      </button>
+      {open && (
+        <div className="absolute top-full right-0 mt-1 w-44 bg-popover border border-border/60 rounded-lg shadow-xl overflow-hidden z-50">
+          {LANGUAGES.map(l => (
+            <button
+              key={l.code}
+              onClick={() => { setLang(l.code as Lang); setOpen(false); }}
+              className={`flex items-center gap-3 w-full px-3 py-2.5 text-sm transition-colors text-left
+                ${lang === l.code
+                  ? "bg-primary/10 text-primary font-medium"
+                  : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                }`}
+            >
+              <span>{l.flag}</span>
+              <span>{l.native}</span>
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

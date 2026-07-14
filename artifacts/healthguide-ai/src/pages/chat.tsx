@@ -10,6 +10,7 @@ import {
   useGetThreadMessages,
   getGetThreadMessagesQueryKey
 } from "@workspace/api-client-react";
+import { useI18n, LANG_INSTRUCTIONS } from "@/lib/i18n";
 
 type Citation = {
   index: number;
@@ -27,14 +28,8 @@ type LocalMessage = {
   isStreaming?: boolean;
 };
 
-const STARTER_QUESTIONS = [
-  "What does my cholesterol result mean?",
-  "Explain type 2 diabetes in simple terms",
-  "What should I ask my doctor about before surgery?",
-  "Help me understand my pathology report",
-];
-
 export default function ChatPage() {
+  const { t, lang } = useI18n();
   const { data: assistantInfo, isLoading: isInfoLoading } = useGetAssistantInfo();
   const createThread = useCreateThread();
   
@@ -102,7 +97,7 @@ export default function ChatPage() {
       return data.fileId;
     } catch (e) {
       console.error(e);
-      alert("Failed to upload file");
+      alert(t.chat.errorUpload);
       return null;
     } finally {
       setIsUploading(false);
@@ -146,7 +141,7 @@ export default function ChatPage() {
 
     try {
       const baseUrl = import.meta.env.BASE_URL || "/";
-      const chatUrl = `${baseUrl}api/threads/${threadId}/messages`.replace(/\/\//g, "/");
+      const chatUrl = `${baseUrl}api/threads/${threadId}/messages`.replace(/\/\//g, "/") + `?lang=${lang}`;
       
       const response = await fetch(chatUrl, {
         method: "POST",
@@ -216,7 +211,7 @@ export default function ChatPage() {
       setMessages((prev) => 
         prev.map((msg) => 
           msg.id === assistantMsgId 
-            ? { ...msg, isStreaming: false, content: "Sorry, I encountered an error while connecting to the server." }
+            ? { ...msg, isStreaming: false, content: t.chat.errorServer }
             : msg
         )
       );
@@ -235,7 +230,7 @@ export default function ChatPage() {
       const file = e.target.files[0];
       const validTypes = ["application/pdf", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/plain"];
       if (!validTypes.includes(file.type)) {
-        alert("Please select a PDF, DOC, DOCX, or TXT file.");
+        alert(t.chat.errorFileType);
         return;
       }
       setSelectedFile(file);
@@ -247,7 +242,7 @@ export default function ChatPage() {
       {!assistantInfo?.ready && !isInfoLoading && (
         <div className="absolute top-0 left-0 right-0 bg-destructive/10 text-destructive text-sm p-2 text-center flex items-center justify-center gap-2 z-50">
           <AlertCircle className="w-4 h-4" />
-          Assistant is not ready or configured.
+          {t.chat.errorNotReady}
         </div>
       )}
 
@@ -259,13 +254,13 @@ export default function ChatPage() {
               <div className="w-16 h-16 bg-primary/10 text-primary rounded-full flex items-center justify-center mb-6 shadow-sm">
                 <Loader2 className="w-8 h-8" />
               </div>
-              <h1 className="text-3xl font-bold tracking-tight text-foreground mb-2">HealthGuide AI</h1>
+              <h1 className="text-3xl font-bold tracking-tight text-foreground mb-2">{t.chat.title}</h1>
               <p className="text-muted-foreground max-w-md mb-10 text-lg">
-                Your knowledgeable, calm medical assistant. How can I help you understand your health today?
+                {t.chat.subtitle}
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-2xl">
-                {STARTER_QUESTIONS.map((q, i) => (
+                {t.chat.starters.map((q, i) => (
                   <button
                     key={i}
                     onClick={() => handleSend(q)}
@@ -288,10 +283,10 @@ export default function ChatPage() {
                     <Loader2 className="w-4 h-4 text-primary animate-spin" />
                   </div>
                   <div className="flex flex-col">
-                    <span className="text-sm font-medium text-primary mb-1">HealthGuide AI</span>
+                    <span className="text-sm font-medium text-primary mb-1">{t.chat.title}</span>
                     <div className="bg-secondary/40 text-muted-foreground px-4 py-3 rounded-2xl rounded-tl-none inline-block shadow-sm">
                       <span className="flex items-center gap-1">
-                        Thinking<span className="animate-pulse">...</span>
+                        {t.chat.thinking}<span className="animate-pulse">...</span>
                       </span>
                     </div>
                   </div>
@@ -344,7 +339,7 @@ export default function ChatPage() {
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
               onKeyDown={onKeyDown}
-              placeholder="Ask about your symptoms, lab results, or medications..."
+              placeholder={t.chat.placeholder}
               className="border-0 bg-transparent shadow-none focus-visible:ring-0 px-3 h-14 text-base"
               disabled={!threadId}
             />
@@ -358,7 +353,7 @@ export default function ChatPage() {
             </Button>
           </div>
           <div className="text-center mt-2">
-            <span className="text-[10px] text-muted-foreground">HealthGuide AI can make mistakes. Always consult your doctor for medical advice.</span>
+            <span className="text-[10px] text-muted-foreground">{t.chat.disclaimer}</span>
           </div>
         </div>
       </div>
@@ -367,6 +362,7 @@ export default function ChatPage() {
 }
 
 function MessageBubble({ message }: { message: LocalMessage }) {
+  const { t } = useI18n();
   const isUser = message.role === "user";
   
   return (
@@ -377,7 +373,7 @@ function MessageBubble({ message }: { message: LocalMessage }) {
       
       <div className={`flex flex-col ${isUser ? "items-end" : "items-start"} max-w-[85%]`}>
         <span className="text-sm font-medium text-muted-foreground mb-1 px-1">
-          {isUser ? "You" : "HealthGuide AI"}
+          {isUser ? "You" : t.chat.title}
         </span>
         
         <div className={`relative px-5 py-3.5 rounded-2xl shadow-sm ${
@@ -388,7 +384,7 @@ function MessageBubble({ message }: { message: LocalMessage }) {
           {message.fileIds && message.fileIds.length > 0 && isUser && (
             <div className="mb-2 flex items-center gap-1.5 text-primary-foreground/80 bg-primary-foreground/10 p-2 rounded-md w-fit">
               <FileText className="w-3.5 h-3.5" />
-              <span className="text-xs font-medium">Document attached</span>
+              <span className="text-xs font-medium">{t.chat.documentAttached}</span>
             </div>
           )}
           
@@ -411,6 +407,7 @@ function MessageBubble({ message }: { message: LocalMessage }) {
 }
 
 function CitationCard({ citation }: { citation: Citation }) {
+  const { t } = useI18n();
   const [expanded, setExpanded] = useState(false);
   
   return (
@@ -424,7 +421,7 @@ function CitationCard({ citation }: { citation: Citation }) {
             {citation.index}
           </span>
           <span className="font-medium text-muted-foreground truncate max-w-[200px]">
-            {citation.filename || "Reference"}
+            {citation.filename || t.chat.reference}
           </span>
         </div>
         {expanded ? <ChevronUp className="w-4 h-4 text-muted-foreground" /> : <ChevronDown className="w-4 h-4 text-muted-foreground" />}

@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Loader2, Plus, Calendar, Pill, Activity, Stethoscope, AlertTriangle, FileText, X, ChevronRight, Sparkles } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { getListTimelineEntriesQueryKey } from "@workspace/api-client-react";
+import { useI18n, LANG_INSTRUCTIONS } from "@/lib/i18n";
 
 const CATEGORY_COLORS: Record<string, string> = {
   appointment: "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20",
@@ -35,7 +36,8 @@ const CATEGORY_ICONS: Record<string, React.ReactNode> = {
   other: <ChevronRight className="w-4 h-4" />,
 };
 
-function SummaryModal({ onClose }: { onClose: () => void }) {
+function SummaryModal({ onClose, lang }: { onClose: () => void; lang: string }) {
+  const { t } = useI18n();
   const [text, setText] = useState("");
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,11 +49,11 @@ function SummaryModal({ onClose }: { onClose: () => void }) {
 
     (async () => {
       try {
-        const res = await fetch(`${base}/api/health-timeline/summarize`, {
+        const res = await fetch(`${base}/api/health-timeline/summarize?lang=${lang}`, {
           method: "POST",
           signal: ctrl.signal,
         });
-        if (!res.ok || !res.body) { setError("Failed to generate summary"); return; }
+        if (!res.ok || !res.body) { setError(t.timeline.summary.errorFailed); return; }
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
         let buf = "";
@@ -64,18 +66,18 @@ function SummaryModal({ onClose }: { onClose: () => void }) {
           for (const part of parts) {
             if (!part.startsWith("data: ")) continue;
             const msg = JSON.parse(part.slice(6));
-            if (msg.type === "delta") setText(t => t + msg.text);
+            if (msg.type === "delta") setText(txt => txt + msg.text);
             if (msg.type === "done") setDone(true);
             if (msg.type === "error") setError(msg.error);
           }
         }
       } catch (e: any) {
-        if (e.name !== "AbortError") setError("Something went wrong");
+        if (e.name !== "AbortError") setError(t.timeline.summary.errorGeneral);
       }
     })();
 
     return () => ctrl.abort();
-  }, []);
+  }, [lang, t.timeline.summary]);
 
   // Auto-scroll as text streams in
   useEffect(() => {
@@ -92,14 +94,15 @@ function SummaryModal({ onClose }: { onClose: () => void }) {
           const newline = section.indexOf("\n");
           const heading = newline === -1 ? section : section.slice(0, newline);
           const body = newline === -1 ? "" : section.slice(newline + 1).trim();
-          const sectionColors: Record<string, string> = {
-            "Overview": "text-teal-400",
-            "Key Milestones": "text-blue-400",
-            "Patterns & Trends": "text-purple-400",
-            "Areas to Discuss with Your Doctor": "text-amber-400",
-            "Encouragement": "text-emerald-400",
-          };
-          const color = sectionColors[heading.trim()] ?? "text-primary";
+          
+          let color = "text-primary";
+          const lowerHeading = heading.toLowerCase();
+          if (lowerHeading.includes("overview") || lowerHeading.includes("अवलोकन") || lowerHeading.includes("resumen") || lowerHeading.includes("概览")) color = "text-teal-400";
+          else if (lowerHeading.includes("milestone") || lowerHeading.includes("पड़ाव") || lowerHeading.includes("hito") || lowerHeading.includes("里程碑")) color = "text-blue-400";
+          else if (lowerHeading.includes("pattern") || lowerHeading.includes("trend") || lowerHeading.includes("पैटर्न") || lowerHeading.includes("patrón") || lowerHeading.includes("趋势")) color = "text-purple-400";
+          else if (lowerHeading.includes("discuss") || lowerHeading.includes("doctor") || lowerHeading.includes("चर्चा") || lowerHeading.includes("discutir") || lowerHeading.includes("讨论")) color = "text-amber-400";
+          else if (lowerHeading.includes("encouragement") || lowerHeading.includes("प्रोत्साहन") || lowerHeading.includes("ánimo") || lowerHeading.includes("鼓励")) color = "text-emerald-400";
+
           return (
             <div key={i} className="space-y-2">
               <h3 className={`text-sm font-bold uppercase tracking-wider ${color}`}>{heading.trim()}</h3>
@@ -137,7 +140,7 @@ function SummaryModal({ onClose }: { onClose: () => void }) {
         <div className="flex items-center justify-between px-6 py-4 border-b border-border/50 shrink-0">
           <div className="flex items-center gap-2">
             <Sparkles className="w-5 h-5 text-primary" />
-            <h2 className="font-semibold text-lg">Health Progress Summary</h2>
+            <h2 className="font-semibold text-lg">{t.timeline.summary.title}</h2>
           </div>
           <button onClick={onClose} className="w-8 h-8 flex items-center justify-center rounded-full text-muted-foreground hover:bg-secondary transition-colors">
             <X className="w-4 h-4" />
@@ -159,7 +162,7 @@ function SummaryModal({ onClose }: { onClose: () => void }) {
           ) : (
             <div className="flex flex-col items-center justify-center py-12 gap-3 text-muted-foreground">
               <Loader2 className="w-7 h-7 animate-spin text-primary" />
-              <span className="text-sm">Analyzing your health timeline...</span>
+              <span className="text-sm">{t.timeline.summary.analyzing}</span>
             </div>
           )}
         </div>
@@ -168,7 +171,7 @@ function SummaryModal({ onClose }: { onClose: () => void }) {
         {done && (
           <div className="px-6 py-4 border-t border-border/50 shrink-0">
             <p className="text-xs text-muted-foreground">
-              This summary is for informational purposes only. Always consult your healthcare provider.
+              {t.timeline.summary.disclaimer}
             </p>
           </div>
         )}
@@ -178,6 +181,7 @@ function SummaryModal({ onClose }: { onClose: () => void }) {
 }
 
 export default function TimelinePage() {
+  const { t, lang } = useI18n();
   const { data: entries, isLoading } = useListTimelineEntries();
   const createEntry = useCreateTimelineEntry();
   const deleteEntry = useDeleteTimelineEntry();
@@ -225,41 +229,41 @@ export default function TimelinePage() {
       <div className="max-w-4xl mx-auto w-full px-4 md:px-8 py-8 md:py-12">
         <div className="flex items-center justify-between mb-8">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight mb-2">Health Timeline</h1>
-            <p className="text-muted-foreground text-lg">Keep track of your medical history chronologically.</p>
+            <h1 className="text-3xl font-bold tracking-tight mb-2">{t.timeline.title}</h1>
+            <p className="text-muted-foreground text-lg">{t.timeline.subtitle}</p>
           </div>
           <div className="flex items-center gap-2">
             {sortedEntries.length > 0 && (
               <Button variant="outline" onClick={() => setShowSummary(true)} className="rounded-full shadow-sm gap-2">
                 <Sparkles className="w-4 h-4" />
-                <span className="hidden sm:inline">Summarize Progress</span>
+                <span className="hidden sm:inline">{t.timeline.summarizeProgress}</span>
               </Button>
             )}
             <Button onClick={() => setIsAdding(!isAdding)} className="rounded-full shadow-sm gap-2">
               {isAdding ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-              <span className="hidden sm:inline">{isAdding ? "Cancel" : "Add Entry"}</span>
+              <span className="hidden sm:inline">{isAdding ? t.timeline.cancel : t.timeline.addEntry}</span>
             </Button>
           </div>
         </div>
 
-        {showSummary && <SummaryModal onClose={() => setShowSummary(false)} />}
+        {showSummary && <SummaryModal onClose={() => setShowSummary(false)} lang={lang} />}
 
         {isAdding && (
           <Card className="mb-8 p-6 animate-in slide-in-from-top-4 fade-in duration-300 shadow-md border-primary/20">
-            <h3 className="text-lg font-semibold mb-4 text-foreground">New Timeline Entry</h3>
+            <h3 className="text-lg font-semibold mb-4 text-foreground">{t.timeline.newEntry}</h3>
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Title</label>
+                  <label className="text-sm font-medium">{t.timeline.formTitle}</label>
                   <Input 
                     value={title} 
                     onChange={e => setTitle(e.target.value)} 
-                    placeholder="e.g. Annual Physical, Prescribed Lisinopril..."
+                    placeholder={t.timeline.titlePlaceholder}
                     required
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Date</label>
+                  <label className="text-sm font-medium">{t.timeline.formDate}</label>
                   <Input 
                     type="date"
                     value={date} 
@@ -270,38 +274,41 @@ export default function TimelinePage() {
               </div>
               
               <div className="space-y-1.5">
-                <label className="text-sm font-medium">Category</label>
+                <label className="text-sm font-medium">{t.timeline.formCategory}</label>
                 <div className="flex flex-wrap gap-2">
-                  {Object.keys(TimelineEntryCategory).map((cat) => (
-                    <button
-                      key={cat}
-                      type="button"
-                      onClick={() => setCategory(cat as TimelineEntryInputCategory)}
-                      className={`px-3 py-1.5 rounded-full text-xs font-semibold capitalize border transition-all ${
-                        category === cat 
-                          ? "bg-primary text-primary-foreground border-primary" 
-                          : "bg-secondary text-muted-foreground border-transparent hover:bg-secondary/80"
-                      }`}
-                    >
-                      {cat.replace("_", " ")}
-                    </button>
-                  ))}
+                  {Object.keys(TimelineEntryCategory).map((cat) => {
+                    const catLabel = t.timeline.categories[cat as keyof typeof t.timeline.categories] || cat.replace("_", " ");
+                    return (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => setCategory(cat as TimelineEntryInputCategory)}
+                        className={`px-3 py-1.5 rounded-full text-xs font-semibold capitalize border transition-all ${
+                          category === cat 
+                            ? "bg-primary text-primary-foreground border-primary" 
+                            : "bg-secondary text-muted-foreground border-transparent hover:bg-secondary/80"
+                        }`}
+                      >
+                        {catLabel}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-sm font-medium">Notes (Optional)</label>
+                <label className="text-sm font-medium">{t.timeline.formNotes}</label>
                 <textarea 
                   className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 min-h-[80px]"
                   value={description}
                   onChange={e => setDescription(e.target.value)}
-                  placeholder="Additional details..."
+                  placeholder={t.timeline.notesPlaceholder}
                 />
               </div>
 
               <div className="flex justify-end pt-2">
                 <Button type="submit" disabled={createEntry.isPending}>
-                  {createEntry.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Save Entry"}
+                  {createEntry.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : t.timeline.saveEntry}
                 </Button>
               </div>
             </form>
@@ -317,11 +324,11 @@ export default function TimelinePage() {
             <div className="w-16 h-16 bg-secondary rounded-full flex items-center justify-center mx-auto mb-4 text-muted-foreground">
               <Calendar className="w-8 h-8" />
             </div>
-            <h3 className="text-xl font-semibold mb-2">No timeline entries yet</h3>
+            <h3 className="text-xl font-semibold mb-2">{t.timeline.emptyTitle}</h3>
             <p className="text-muted-foreground mb-6 max-w-sm mx-auto">
-              Add your past appointments, medications, and diagnoses to build a comprehensive view of your health history.
+              {t.timeline.emptySubtitle}
             </p>
-            <Button onClick={() => setIsAdding(true)} variant="outline">Create your first entry</Button>
+            <Button onClick={() => setIsAdding(true)} variant="outline">{t.timeline.createFirst}</Button>
           </div>
         ) : (
           <div className="relative border-l-2 border-border/50 ml-4 md:ml-6 space-y-8 pb-8">
@@ -341,7 +348,7 @@ export default function TimelinePage() {
                         <span className="text-muted-foreground text-xs">&bull;</span>
                         <div className={`flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border ${CATEGORY_COLORS[entry.category]}`}>
                           {CATEGORY_ICONS[entry.category]}
-                          {entry.category.replace("_", " ")}
+                          {t.timeline.categories[entry.category as keyof typeof t.timeline.categories] || entry.category.replace("_", " ")}
                         </div>
                       </div>
                       
@@ -357,7 +364,7 @@ export default function TimelinePage() {
                     <button 
                       onClick={() => handleDelete(entry.id)}
                       className="w-8 h-8 rounded-full flex items-center justify-center text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors shrink-0 md:opacity-0 group-hover:opacity-100 self-end md:self-start"
-                      title="Delete entry"
+                      title={t.timeline.deleteEntry}
                     >
                       <X className="w-4 h-4" />
                     </button>

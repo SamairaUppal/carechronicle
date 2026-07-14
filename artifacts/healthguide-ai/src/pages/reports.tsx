@@ -11,6 +11,7 @@ import {
   Loader2, 
   Activity 
 } from "lucide-react";
+import { useI18n, LANG_INSTRUCTIONS } from "@/lib/i18n";
 
 // Helper functions for parsing markdown-like structures
 function parseInline(text: string) {
@@ -299,6 +300,7 @@ function parseStreamedText(text: string) {
 
 // Main Page Component
 export default function ReportsPage() {
+  const { t, lang } = useI18n();
   const [file, setFile] = useState<File | null>(null);
   const [status, setStatus] = useState<'idle' | 'analyzing' | 'done' | 'error'>('idle');
   const [statusMessage, setStatusMessage] = useState('');
@@ -347,7 +349,7 @@ export default function ReportsPage() {
       'image/png'
     ];
     if (!validTypes.includes(selectedFile.type)) {
-      alert("Please upload a valid document (PDF, DOC, TXT, JPG, PNG).");
+      alert(t.reports.errorFileType);
       return;
     }
     setFile(selectedFile);
@@ -356,7 +358,7 @@ export default function ReportsPage() {
 
   const startAnalysis = async (selectedFile: File) => {
     setStatus('analyzing');
-    setStatusMessage('Preparing upload...');
+    setStatusMessage(t.reports.uploading);
     setFullText('');
     
     try {
@@ -364,7 +366,7 @@ export default function ReportsPage() {
       formData.append("file", selectedFile);
       
       const baseUrl = import.meta.env.BASE_URL || "/";
-      const apiUrl = `${baseUrl}api/analyze-report`.replace(/\/\//g, "/");
+      const apiUrl = `${baseUrl}api/analyze-report`.replace(/\/\//g, "/") + `?lang=${lang}`;
 
       const response = await fetch(apiUrl, { 
         method: "POST", 
@@ -390,6 +392,8 @@ export default function ReportsPage() {
             try {
               const parsed = JSON.parse(line.slice(6));
               if (parsed.type === "status") {
+                // If it's a known generic state, we could translate it.
+                // The backend sends dynamic status, we'll keep the string since it might be anything, but we can fallback
                 setStatusMessage(parsed.message);
               } else if (parsed.type === "delta") {
                 setFullText(prev => prev + (parsed.text || ""));
@@ -397,7 +401,7 @@ export default function ReportsPage() {
                 setStatus('done');
               } else if (parsed.type === "error") {
                 setStatus('error');
-                setStatusMessage(parsed.message || "An error occurred.");
+                setStatusMessage(parsed.message || t.reports.errorAnalysis);
               }
             } catch (e) {
               console.error("Failed to parse SSE", e);
@@ -410,7 +414,7 @@ export default function ReportsPage() {
     } catch (err) {
       console.error(err);
       setStatus('error');
-      setStatusMessage("Failed to connect to the analysis server.");
+      setStatusMessage(t.reports.errorConnect);
     }
   };
 
@@ -432,9 +436,9 @@ export default function ReportsPage() {
               <div className="w-16 h-16 bg-primary/10 rounded-2xl flex items-center justify-center mx-auto mb-2 text-primary shadow-sm rotate-3">
                 <FileText className="w-8 h-8" />
               </div>
-              <h1 className="text-3xl font-bold tracking-tight">Medical Report Translator</h1>
+              <h1 className="text-3xl font-bold tracking-tight">{t.reports.title}</h1>
               <p className="text-muted-foreground text-lg max-w-xl mx-auto">
-                Upload any medical report and get a plain-language explanation of what it means for your health.
+                {t.reports.subtitle}
               </p>
             </div>
 
@@ -457,17 +461,16 @@ export default function ReportsPage() {
               <div className="w-20 h-20 bg-secondary rounded-full flex items-center justify-center mx-auto mb-6 shadow-sm group-hover:scale-110 transition-transform">
                 <UploadCloud className="w-10 h-10 text-muted-foreground" />
               </div>
-              <h3 className="text-xl font-semibold mb-2 text-foreground">Drag & drop your report here</h3>
-              <p className="text-muted-foreground mb-8">or click to browse from your computer</p>
+              <h3 className="text-xl font-semibold mb-2 text-foreground">{t.reports.dragDrop}</h3>
+              <p className="text-muted-foreground mb-8">{t.reports.orBrowse}</p>
               
               <div className="flex flex-wrap justify-center gap-3">
-                <Badge variant="secondary" className="px-3 py-1.5 text-xs font-medium bg-secondary/50">Lab results</Badge>
-                <Badge variant="secondary" className="px-3 py-1.5 text-xs font-medium bg-secondary/50">Pathology reports</Badge>
-                <Badge variant="secondary" className="px-3 py-1.5 text-xs font-medium bg-secondary/50">Discharge summaries</Badge>
-                <Badge variant="secondary" className="px-3 py-1.5 text-xs font-medium bg-secondary/50">Imaging reports</Badge>
+                {t.reports.exampleTypes.map((type, i) => (
+                  <Badge key={i} variant="secondary" className="px-3 py-1.5 text-xs font-medium bg-secondary/50">{type}</Badge>
+                ))}
               </div>
               <p className="text-xs text-muted-foreground mt-8">
-                Supported formats: PDF, DOCX, TXT, JPG, PNG up to 10MB
+                {t.reports.formats}
               </p>
             </div>
           </>
@@ -482,9 +485,9 @@ export default function ReportsPage() {
                   <h3 className="font-semibold text-foreground truncate">{file?.name}</h3>
                   <p className="text-sm text-muted-foreground truncate">
                     {file ? (file.size / 1024 / 1024).toFixed(2) : "0"} MB • {
-                      status === 'analyzing' ? 'Analyzing...' : 
-                      status === 'done' ? 'Analysis Complete' : 
-                      'Analysis Failed'
+                      status === 'analyzing' ? t.reports.analyzing : 
+                      status === 'done' ? t.reports.complete : 
+                      t.reports.failed
                     }
                   </p>
                 </div>
@@ -494,12 +497,12 @@ export default function ReportsPage() {
                 {status === 'analyzing' && (
                   <div className="flex items-center gap-2 text-sm font-medium text-primary bg-primary/10 px-3 py-1.5 rounded-full animate-pulse">
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    {statusMessage || 'Processing...'}
+                    {statusMessage || t.reports.processing}
                   </div>
                 )}
                 {status !== 'analyzing' && (
                   <Button variant="outline" onClick={resetAnalysis} className="rounded-full shadow-sm text-sm">
-                    Analyze Another Report
+                    {t.reports.analyzeAnother}
                   </Button>
                 )}
               </div>
@@ -508,25 +511,25 @@ export default function ReportsPage() {
             {status === 'error' && (
               <div className="p-6 bg-destructive/10 border border-destructive/20 rounded-2xl text-destructive text-center space-y-3 animate-in zoom-in-95 duration-300">
                 <AlertCircle className="w-8 h-8 mx-auto" />
-                <p className="font-medium text-base">{statusMessage || "An error occurred while analyzing the document."}</p>
-                <Button variant="outline" className="mt-2 border-destructive/30 hover:bg-destructive hover:text-white transition-colors" onClick={resetAnalysis}>Try Again</Button>
+                <p className="font-medium text-base">{statusMessage || t.reports.errorAnalysis}</p>
+                <Button variant="outline" className="mt-2 border-destructive/30 hover:bg-destructive hover:text-white transition-colors" onClick={resetAnalysis}>{t.reports.tryAgain}</Button>
               </div>
             )}
 
             {fullText && (
               <div className="space-y-10 pt-2">
                 {sections.map((section, idx) => {
-                  const t = section.title.toLowerCase();
-                  if (t.includes('what this report shows') || t.includes('what this means') || t.includes('overview') || t.includes('summary')) {
+                  const title = section.title.toLowerCase();
+                  if (title.includes('what this report shows') || title.includes('what this means') || title.includes('overview') || title.includes('summary') || title.includes('सारांश') || title.includes('अवलोकन') || title.includes('resumen') || title.includes('概览')) {
                     return <InfoSection key={idx} section={section} />
                   }
-                  if (t.includes('findings') || t.includes('results')) {
+                  if (title.includes('findings') || title.includes('results') || title.includes('परिणाम') || title.includes('resultados') || title.includes('结果')) {
                     return <KeyFindingsSection key={idx} section={section} />
                   }
-                  if (t.includes('steps') || t.includes('recommend') || t.includes('action')) {
+                  if (title.includes('steps') || title.includes('recommend') || title.includes('action') || title.includes('कदम') || title.includes('pasos') || title.includes('步骤')) {
                     return <NextStepsSection key={idx} section={section} />
                   }
-                  if (t.includes('questions') || t.includes('ask')) {
+                  if (title.includes('questions') || title.includes('ask') || title.includes('प्रश्न') || title.includes('preguntas') || title.includes('问题')) {
                     return <QuestionsSection key={idx} section={section} />
                   }
                   // default
@@ -550,7 +553,7 @@ export default function ReportsPage() {
                       Medical Disclaimer
                     </p>
                     <p className="text-sm text-muted-foreground mt-3 max-w-lg mx-auto leading-relaxed">
-                      This analysis is generated by AI for educational purposes only and should not replace professional medical advice, diagnosis, or treatment. Always consult your healthcare provider with any questions you may have.
+                      {t.reports.disclaimer}
                     </p>
                   </div>
                 )}

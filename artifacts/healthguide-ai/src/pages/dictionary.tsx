@@ -1,6 +1,5 @@
 import React, { useState } from "react";
 import { 
-  useLookupMedicalTerm, 
   useListDictionaryEntries,
   DictionaryEntry
 } from "@workspace/api-client-react";
@@ -9,39 +8,44 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Search, BookOpen, Loader2, Volume2, ArrowRight } from "lucide-react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, useMutation } from "@tanstack/react-query";
 import { getListDictionaryEntriesQueryKey } from "@workspace/api-client-react";
+import { useI18n, LANG_INSTRUCTIONS } from "@/lib/i18n";
 
 export default function DictionaryPage() {
+  const { t, lang } = useI18n();
   const [searchTerm, setSearchTerm] = useState("");
-  const lookupTerm = useLookupMedicalTerm();
   const { data: recentEntries, isLoading } = useListDictionaryEntries();
   const queryClient = useQueryClient();
+
+  const lookupTerm = useMutation({
+    mutationFn: async (data: { term: string }) => {
+      const baseUrl = import.meta.env.BASE_URL || "/";
+      const lookupUrl = `${baseUrl}api/dictionary/lookup`.replace(/\/\//g, "/") + `?lang=${lang}`;
+      
+      const res = await fetch(lookupUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data)
+      });
+      if (!res.ok) throw new Error("Lookup failed");
+      return res.json() as Promise<DictionaryEntry>;
+    },
+    onSuccess: () => {
+      setSearchTerm("");
+      queryClient.invalidateQueries({ queryKey: getListDictionaryEntriesQueryKey() });
+    }
+  });
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     if (!searchTerm.trim()) return;
 
-    lookupTerm.mutate(
-      { data: { term: searchTerm } },
-      {
-        onSuccess: () => {
-          setSearchTerm("");
-          queryClient.invalidateQueries({ queryKey: getListDictionaryEntriesQueryKey() });
-        }
-      }
-    );
+    lookupTerm.mutate({ term: searchTerm });
   };
 
   const handleRecentClick = (term: string) => {
-    lookupTerm.mutate(
-      { data: { term } },
-      {
-        onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: getListDictionaryEntriesQueryKey() });
-        }
-      }
-    );
+    lookupTerm.mutate({ term });
   };
 
   return (
@@ -52,9 +56,9 @@ export default function DictionaryPage() {
           <div className="w-16 h-16 bg-primary/10 rounded-2xl flex items-center justify-center mx-auto mb-2 text-primary shadow-sm rotate-3">
             <BookOpen className="w-8 h-8" />
           </div>
-          <h1 className="text-3xl font-bold tracking-tight">Medical Dictionary</h1>
+          <h1 className="text-3xl font-bold tracking-tight">{t.dictionary.title}</h1>
           <p className="text-muted-foreground text-lg max-w-xl mx-auto">
-            Complex medical jargon explained in plain, easy-to-understand language.
+            {t.dictionary.subtitle}
           </p>
         </div>
 
@@ -66,7 +70,7 @@ export default function DictionaryPage() {
               <Input
                 value={searchTerm}
                 onChange={e => setSearchTerm(e.target.value)}
-                placeholder="Look up a term, e.g. 'Hypertension' or 'Myocardial Infarction'"
+                placeholder={t.dictionary.placeholder}
                 className="pl-12 h-14 text-lg border-none bg-transparent shadow-none focus-visible:ring-0"
               />
             </div>
@@ -76,7 +80,7 @@ export default function DictionaryPage() {
               disabled={lookupTerm.isPending || !searchTerm.trim()}
               className="h-12 px-8 rounded-xl font-semibold shadow-sm"
             >
-              {lookupTerm.isPending ? <Loader2 className="w-5 h-5 animate-spin" /> : "Define"}
+              {lookupTerm.isPending ? <Loader2 className="w-5 h-5 animate-spin" /> : t.dictionary.define}
             </Button>
           </form>
         </Card>
@@ -84,7 +88,7 @@ export default function DictionaryPage() {
         {lookupTerm.isPending && (
           <div className="flex flex-col items-center justify-center py-12 text-muted-foreground animate-in fade-in">
             <Loader2 className="w-8 h-8 animate-spin mb-4 text-primary" />
-            <p>Consulting medical knowledge base...</p>
+            <p>{t.dictionary.loading}</p>
           </div>
         )}
 
@@ -97,7 +101,7 @@ export default function DictionaryPage() {
         <div className="space-y-6">
           <h3 className="text-xl font-semibold border-b pb-2 flex items-center gap-2">
             <ClockIcon className="w-5 h-5 text-muted-foreground" />
-            Recently Searched
+            {t.dictionary.recentSearches}
           </h3>
           
           {isLoading ? (
@@ -127,7 +131,7 @@ export default function DictionaryPage() {
             </div>
           ) : (
              <div className="text-center py-12 text-muted-foreground border border-dashed rounded-xl">
-               No recent searches. Try looking up a term above.
+               {t.dictionary.noRecent}
              </div>
           )}
         </div>
@@ -138,6 +142,7 @@ export default function DictionaryPage() {
 }
 
 function DictionaryResultCard({ entry }: { entry: DictionaryEntry }) {
+  const { t } = useI18n();
   return (
     <Card className="overflow-hidden border-2 border-primary/20 shadow-lg relative">
       <div className="absolute top-0 left-0 w-2 h-full bg-primary" />
@@ -159,14 +164,14 @@ function DictionaryResultCard({ entry }: { entry: DictionaryEntry }) {
         <div className="grid grid-cols-1 md:grid-cols-5 gap-8">
           <div className="md:col-span-3 space-y-6">
             <div>
-              <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground mb-3">Simple Explanation</h3>
+              <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground mb-3">{t.dictionary.simpleExplanation}</h3>
               <p className="text-lg leading-relaxed text-foreground font-medium">
                 {entry.simpleExplanation}
               </p>
             </div>
             
             <div className="bg-secondary/30 p-5 rounded-xl border border-border/50">
-              <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground mb-2">Clinical Definition</h3>
+              <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground mb-2">{t.dictionary.clinicalDefinition}</h3>
               <p className="text-sm leading-relaxed text-muted-foreground">
                 {entry.definition}
               </p>
@@ -176,7 +181,7 @@ function DictionaryResultCard({ entry }: { entry: DictionaryEntry }) {
           <div className="md:col-span-2">
             {entry.relatedTerms && entry.relatedTerms.length > 0 && (
               <div className="bg-card p-5 rounded-xl border h-full">
-                <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground mb-4">Related Terms</h3>
+                <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground mb-4">{t.dictionary.relatedTerms}</h3>
                 <div className="flex flex-wrap gap-2">
                   {entry.relatedTerms.map((t, i) => (
                     <Badge key={i} variant="secondary" className="px-3 py-1 text-sm bg-secondary/60 hover:bg-secondary cursor-default">
