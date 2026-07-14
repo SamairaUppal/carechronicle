@@ -23,7 +23,8 @@ let assistantId: string | null = null;
 let vectorStoreId: string | null = null;
 
 function loadConfig(): { vector_store_id?: string } {
-  const configPath = resolve(process.cwd(), "config.json");
+  // dist/index.mjs lives at artifacts/api-server/dist/, so go up 3 levels to workspace root
+  const configPath = resolve(import.meta.dirname, "..", "..", "..", "config.json");
   if (existsSync(configPath)) {
     try {
       return JSON.parse(readFileSync(configPath, "utf-8"));

@@ -1,0 +1,159 @@
+import { Router, type Request, type Response } from "express";
+import multer from "multer";
+import { openai, getAssistantId, isReady } from "../lib/openai";
+import { toFile } from "openai";
+import { logger } from "../lib/logger";
+
+const router = Router();
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 25 * 1024 * 1024 },
+});
+
+const ANALYSIS_PROMPT = `Please analyze this medical report/document thoroughly and structure your response with these exact sections:
+
+## What This Report Shows
+Explain what type of document this is and what it's measuring or reporting on, in plain language a patient can understand.
+
+## Key Findings
+List the most important values, results, or information from the report. For lab results, indicate which values are normal, elevated, or low. Use simple language.
+
+## What This Means For You
+Explain what these findings mean for the patient's health in practical, reassuring terms. Avoid alarm but be honest.
+
+## Recommended Next Steps
+List 3–5 concrete action items the patient should consider based on these results.
+
+## Questions to Ask Your Doctor
+Provide 5–7 specific, thoughtful questions the patient should bring to their next appointment based on this report.
+
+---
+Remember: You are helping the patient understand their report, not diagnosing or prescribing. Always remind them to discuss findings with their healthcare provider.`;
+
+// POST /analyze-report — upload a medical report and get a structured analysis (SSE streaming)
+router.post(
+  "/analyze-report",
+  upload.single("file"),
+  async (req: Request, res: Response) => {
+    if (!req.file) {
+      res.status(400).json({ error: "No file provided" });
+      return;
+    }
+
+    const assistantId = getAssistantId();
+    if (!isReady() || !assistantId) {
+      res.status(503).json({ error: "Assistant not ready yet, please retry" });
+      return;
+    }
+
+    res.setHeader("Content-Type", "text/event-stream");
+    res.setHeader("Cache-Control", "no-cache");
+    res.setHeader("Connection", "keep-alive");
+    res.setHeader("X-Accel-Buffering", "no");
+    res.flushHeaders();
+
+    let uploadedFileId: string | null = null;
+    let threadId: string | null = null;
+
+    try {
+      // Upload the file to OpenAI
+      res.write(
+        `data: ${JSON.stringify({ type: "status", text: "Uploading document..." })}\n\n`
+      );
+
+      const file = await toFile(
+        new Blob([new Uint8Array(req.file.buffer)], {
+          type: req.file.mimetype,
+        }),
+        req.file.originalname
+      );
+
+      const uploaded = await openai.files.create({
+        file,
+        purpose: "assistants",
+      });
+      uploadedFileId = uploaded.id;
+
+      res.write(
+        `data: ${JSON.stringify({ type: "status", text: "Analyzing report..." })}\n\n`
+      );
+
+      // Create a temporary thread for this analysis
+      const thread = await openai.beta.threads.create();
+      threadId = thread.id;
+
+      // Send the analysis request
+      await openai.beta.threads.messages.create(threadId, {
+        role: "user",
+        content: ANALYSIS_PROMPT,
+        attachments: [
+          {
+            file_id: uploadedFileId,
+            tools: [{ type: "file_search" }],
+          },
+        ],
+      });
+
+      // Stream the response
+      const stream = openai.beta.threads.runs.stream(threadId, {
+        assistant_id: assistantId,
+      });
+
+      for await (const event of stream) {
+        if (event.event === "thread.message.delta") {
+          const delta = event.data.delta;
+          if (delta.content) {
+            for (const part of delta.content) {
+              if (part.type === "text" && part.text?.value) {
+                res.write(
+                  `data: ${JSON.stringify({ type: "delta", text: part.text.value })}\n\n`
+                );
+              }
+            }
+          }
+        }
+
+        if (event.event === "thread.message.completed") {
+          const msg = event.data;
+          const textContent = msg.content
+            .filter((c) => c.type === "text")
+            .map((c) => (c.type === "text" ? c.text.value : ""))
+            .join("");
+
+          res.write(
+            `data: ${JSON.stringify({
+              type: "done",
+              content: textContent,
+              filename: req.file!.originalname,
+            })}\n\n`
+          );
+        }
+
+        if (event.event === "thread.run.failed") {
+          const run = event.data;
+          res.write(
+            `data: ${JSON.stringify({
+              type: "error",
+              error: run.last_error?.message ?? "Analysis failed",
+            })}\n\n`
+          );
+        }
+      }
+
+      res.end();
+    } catch (err) {
+      logger.error({ err }, "Report analysis error");
+      res.write(
+        `data: ${JSON.stringify({ type: "error", error: "Failed to analyze report" })}\n\n`
+      );
+      res.end();
+    } finally {
+      // Clean up: delete the temporary thread (fire and forget)
+      if (threadId) {
+        openai.beta.threads.delete(threadId).catch(() => {});
+      }
+    }
+  }
+);
+
+export default router;

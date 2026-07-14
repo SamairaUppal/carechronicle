@@ -1,6 +1,6 @@
 import React from "react";
 import { Link, useLocation } from "wouter";
-import { MessageSquare, Clock, BookOpen, Moon, Sun, Activity } from "lucide-react";
+import { MessageSquare, Clock, BookOpen, Moon, Sun, Activity, FileText } from "lucide-react";
 import { useTheme } from "./theme-provider";
 
 export function Layout({ children }: { children: React.ReactNode }) {
@@ -9,6 +9,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   const navItems = [
     { href: "/", label: "Chat", icon: MessageSquare },
+    { href: "/reports", label: "Reports", icon: FileText },
     { href: "/timeline", label: "Timeline", icon: Clock },
     { href: "/dictionary", label: "Dictionary", icon: BookOpen },
   ];
