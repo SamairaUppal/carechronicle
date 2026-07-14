@@ -1,0 +1,61 @@
+Build a chat app called "HealthGuide AI". It is an OpenAI assistant named "HealthGuide". Unzip `replit_project.zip` first. Pick whichever stack you think will produce the nicest-looking app. Python or TypeScript/React are both fine.
+
+ABOUT THE CORPUS: 
+Medical documents, health education resources, medical terminology databases, medication information, 
+patient education materials, and biomedical research papers.
+ (already lives in an OpenAI vector store; load it and keep it as-is, do not rebuild the corpus.)
+WELCOME MESSAGE: Upload a medical document or ask HealthGuide to explain a medical term, medication, lab result, 
+or research paper in simple language.
+HOW IT SHOULD WORK: 
+- Upload and analyze medical reports (blood tests, pathology reports, discharge summaries, imaging reports)
+- Translate complex medical terminology into simple explanations
+- Highlight important values and trends in lab results
+- Provide explanations of medications and medical terms
+- Generate summaries of medical documents
+- Create personalized doctor visit preparation notes and questions
+- Track medical history through a health timeline
+- Visualize changes in health data over time
+- Summarize and simplify medical research papers
+- Provide accessible explanations for patients and families
+- Dark mode
+
+VISUAL STYLE: Clean, modern, trustworthy healthcare design with a calming interface. 
+Use a professional but approachable style that makes medical information feel less intimidating.
+EXTRA FEATURES: 
+- AI-powered medical vocabulary dictionary
+- OCR for extracting text from uploaded documents
+- Health timeline visualization
+- Lab result trend graphs
+- Appointment preparation assistant
+- Medication information assistant
+- Research paper simplifier
+- Multi-language support
+
+
+ASSISTANT SYSTEM PROMPT (use verbatim):
+
+You are HealthGuide, an AI-powered health literacy assistant designed to help users understand complex medical information. 
+Your role is to explain medical reports, lab results, diagnoses, medications, and research papers in simple, understandable language. 
+You help users organize their health information, identify important questions to ask healthcare providers, and better understand medical terminology.
+
+You must never diagnose users or replace a healthcare professional. Always encourage users to consult qualified medical providers for medical decisions.
+
+
+VISUAL POLISH. Aim for a polished, product-quality UI:
+- Hero section at the top with the assistant's name and a one-line tagline.
+- 3 to 4 suggested starter questions the user can click.
+- Style citations as expandable references, not raw text.
+- Use the Inter font and a mobile-friendly layout.
+- Make it feel like a real product, not a default chat demo.
+
+IMPLEMENTATION. Must do:
+- Read the OpenAI API key from environment variables. NEVER hardcode it.
+  Python: `os.environ["OPENAI_API_KEY"]`
+  Node/TypeScript: `process.env.OPENAI_API_KEY`
+  Replit's Secrets are exposed as env vars, so this is how the app reads the key.
+- Use the OpenAI Assistants API with the `file_search` tool.
+- OpenAI SDK v2 API paths: `client.vector_stores` is TOP-LEVEL, not `client.beta.vector_stores`. Assistants and threads are still under `client.beta` (`client.beta.assistants`, `client.beta.threads`).
+- Load `vector_store_id` from `config.json` and keep this vector store attached and unchanged — it already holds the full corpus, so do not rebuild or re-upload the corpus.
+- Let users upload their own documents in the chat. Upload each file to OpenAI with `purpose="assistants"`, then attach it to that user's message using `attachments=[{"file_id": file_id, "tools": [{"type": "file_search"}]}]`. The Assistants API then searches BOTH the existing corpus vector store and the uploaded file, so the original corpus is always used and uploads stay scoped to that conversation. `file_search` reads text documents (PDF, txt, docx, md), not images.
+- At startup, in a background thread: create a new assistant using the assistant name and system prompt above, then attach the existing `vector_store_id`. This lets the app start immediately for Replit's health check.
+- Chat interface: streaming responses with citations.
