@@ -7,6 +7,7 @@ import timelineRouter from "./timeline";
 import dictionaryRouter from "./dictionary";
 import analyzeReportRouter from "./analyze-report";
 import summarizeTimelineRouter from "./summarize-timeline";
+import medicinesRouter from "./medicines";
 
 const router: IRouter = Router();
 
@@ -18,5 +19,6 @@ router.use(timelineRouter);
 router.use(dictionaryRouter);
 router.use(analyzeReportRouter);
 router.use(summarizeTimelineRouter);
+router.use(medicinesRouter);
 
 export default router;

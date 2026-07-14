@@ -3,7 +3,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Send, Paperclip, FileText, ChevronDown, ChevronUp, AlertCircle, Loader2 } from "lucide-react";
+import { Send, Paperclip, FileText, ChevronDown, ChevronUp, AlertCircle, Loader2, Aperture } from "lucide-react";
 import { 
   useCreateThread, 
   useGetAssistantInfo,
@@ -252,7 +252,7 @@ export default function ChatPage() {
           {messages.length === 0 ? (
             <div className="flex flex-col items-center justify-center min-h-[60vh] text-center animate-in fade-in slide-in-from-bottom-4 duration-700">
               <div className="w-16 h-16 bg-primary/10 text-primary rounded-full flex items-center justify-center mb-6 shadow-sm">
-                <Loader2 className="w-8 h-8" />
+                <Aperture className="w-8 h-8" />
               </div>
               <h1 className="text-3xl font-bold tracking-tight text-foreground mb-2">{t.chat.title}</h1>
               <p className="text-muted-foreground max-w-md mb-10 text-lg">

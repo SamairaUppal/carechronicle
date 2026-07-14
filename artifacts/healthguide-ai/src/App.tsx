@@ -10,6 +10,7 @@ import ChatPage from '@/pages/chat';
 import TimelinePage from '@/pages/timeline';
 import DictionaryPage from '@/pages/dictionary';
 import ReportsPage from '@/pages/reports';
+import MedicinesPage from '@/pages/medicines';
 import NotFound from '@/pages/not-found';
 
 const queryClient = new QueryClient({
@@ -27,6 +28,7 @@ function Router() {
       <Switch>
         <Route path="/" component={ChatPage} />
         <Route path="/reports" component={ReportsPage} />
+        <Route path="/medicines" component={MedicinesPage} />
         <Route path="/timeline" component={TimelinePage} />
         <Route path="/dictionary" component={DictionaryPage} />
         <Route component={NotFound} />

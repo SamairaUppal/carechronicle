@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
 import { Link, useLocation } from "wouter";
-import { MessageSquare, Clock, BookOpen, Moon, Sun, Activity, FileText, ChevronDown } from "lucide-react";
+import { MessageSquare, Clock, BookOpen, Moon, Sun, Aperture, FileText, ChevronDown, Pill } from "lucide-react";
 import { useTheme } from "./theme-provider";
 import { useI18n, LANGUAGES, type Lang } from "@/lib/i18n";
 
@@ -62,6 +62,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const navItems = [
     { href: "/",           label: t.nav.chat,       icon: MessageSquare },
     { href: "/reports",    label: t.nav.reports,    icon: FileText },
+    { href: "/medicines",  label: t.nav.medicines,  icon: Pill },
     { href: "/timeline",   label: t.nav.timeline,   icon: Clock },
     { href: "/dictionary", label: t.nav.dictionary, icon: BookOpen },
   ];
@@ -72,8 +73,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <aside className="hidden md:flex flex-col w-64 border-r bg-card border-border/50">
         <div className="h-16 flex items-center px-6 border-b border-border/50">
           <Link href="/" className="flex items-center gap-2 font-semibold text-lg text-primary tracking-tight">
-            <Activity className="w-5 h-5" />
-            <span>HealthGuide AI</span>
+            <Aperture className="w-5 h-5" />
+            <span>VitaLens</span>
           </Link>
         </div>
         <nav className="flex-1 px-4 py-6 space-y-2">
@@ -112,8 +113,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
         {/* Mobile Header */}
         <header className="md:hidden h-14 flex items-center justify-between px-4 border-b bg-card border-border/50 shrink-0">
           <Link href="/" className="flex items-center gap-2 font-semibold text-primary">
-            <Activity className="w-5 h-5" />
-            <span>HealthGuide AI</span>
+            <Aperture className="w-5 h-5" />
+            <span>VitaLens</span>
           </Link>
           <div className="flex items-center gap-1">
             <MobileLangPicker />
