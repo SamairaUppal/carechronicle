@@ -3,13 +3,23 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: HealthGuide AI API specification
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: assistant
+    description: OpenAI Assistant operations
+  - name: threads
+    description: Conversation thread management
+  - name: files
+    description: File upload operations
+  - name: timeline
+    description: Health timeline entries
+  - name: dictionary
+    description: Medical terminology dictionary
 paths:
   /healthz:
     get:
@@ -24,6 +34,159 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /assistant:
+    get:
+      operationId: getAssistantInfo
+      tags: [assistant]
+      summary: Get assistant information
+      description: Returns the HealthGuide assistant ID and readiness status
+      responses:
+        "200":
+          description: Assistant info
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantInfo"
+
+  /threads:
+    post:
+      operationId: createThread
+      tags: [threads]
+      summary: Create a new conversation thread
+      responses:
+        "201":
+          description: Thread created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Thread"
+
+  /threads/{threadId}/messages:
+    get:
+      operationId: getThreadMessages
+      tags: [threads]
+      summary: Get messages in a thread
+      parameters:
+        - name: threadId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of messages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Message"
+    post:
+      operationId: sendMessage
+      tags: [threads]
+      summary: Send a message (streaming SSE response)
+      parameters:
+        - name: threadId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MessageInput"
+      responses:
+        "200":
+          description: Streaming response (text/event-stream)
+          content:
+            text/event-stream:
+              schema:
+                type: string
+
+  /health-timeline:
+    get:
+      operationId: listTimelineEntries
+      tags: [timeline]
+      summary: List health timeline entries
+      responses:
+        "200":
+          description: List of timeline entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TimelineEntry"
+    post:
+      operationId: createTimelineEntry
+      tags: [timeline]
+      summary: Create a health timeline entry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TimelineEntryInput"
+      responses:
+        "201":
+          description: Timeline entry created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimelineEntry"
+
+  /health-timeline/{id}:
+    delete:
+      operationId: deleteTimelineEntry
+      tags: [timeline]
+      summary: Delete a health timeline entry
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted successfully
+
+  /dictionary/lookup:
+    post:
+      operationId: lookupMedicalTerm
+      tags: [dictionary]
+      summary: Look up a medical term or phrase
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DictionaryLookupInput"
+      responses:
+        "200":
+          description: Term definition
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DictionaryEntry"
+
+  /dictionary:
+    get:
+      operationId: listDictionaryEntries
+      tags: [dictionary]
+      summary: List recently looked-up medical terms
+      responses:
+        "200":
+          description: List of dictionary entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DictionaryEntry"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +197,170 @@ components:
       required:
         - status
 
+    AssistantInfo:
+      type: object
+      properties:
+        assistantId:
+          type: ["string", "null"]
+        ready:
+          type: boolean
+        vectorStoreId:
+          type: ["string", "null"]
+      required:
+        - ready
+
+    Thread:
+      type: object
+      properties:
+        threadId:
+          type: string
+        createdAt:
+          type: integer
+      required:
+        - threadId
+        - createdAt
+
+    Message:
+      type: object
+      properties:
+        id:
+          type: string
+        role:
+          type: string
+          enum: [user, assistant]
+        content:
+          type: string
+        createdAt:
+          type: integer
+        citations:
+          type: array
+          items:
+            $ref: "#/components/schemas/Citation"
+        fileIds:
+          type: array
+          items:
+            type: string
+      required:
+        - id
+        - role
+        - content
+        - createdAt
+
+    Citation:
+      type: object
+      properties:
+        index:
+          type: integer
+        filename:
+          type: ["string", "null"]
+        quote:
+          type: ["string", "null"]
+      required:
+        - index
+
+    MessageInput:
+      type: object
+      properties:
+        content:
+          type: string
+          minLength: 1
+        fileIds:
+          type: array
+          items:
+            type: string
+      required:
+        - content
+
+    UploadedFile:
+      type: object
+      properties:
+        fileId:
+          type: string
+        filename:
+          type: string
+        size:
+          type: integer
+      required:
+        - fileId
+        - filename
+        - size
+
+    TimelineEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        description:
+          type: ["string", "null"]
+        category:
+          type: string
+          enum: [appointment, medication, lab_result, symptom, procedure, diagnosis, other]
+        eventDate:
+          type: string
+          format: date
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - title
+        - category
+        - eventDate
+        - createdAt
+
+    TimelineEntryInput:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+        description:
+          type: string
+        category:
+          type: string
+          enum: [appointment, medication, lab_result, symptom, procedure, diagnosis, other]
+        eventDate:
+          type: string
+          format: date
+      required:
+        - title
+        - category
+        - eventDate
+
+    DictionaryEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+        term:
+          type: string
+        definition:
+          type: string
+        simpleExplanation:
+          type: string
+        pronunciation:
+          type: ["string", "null"]
+        relatedTerms:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - term
+        - definition
+        - simpleExplanation
+        - createdAt
+
+    DictionaryLookupInput:
+      type: object
+      properties:
+        term:
+          type: string
+          minLength: 1
+      required:
+        - term

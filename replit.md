@@ -1,44 +1,72 @@
-# [Project name]
+# HealthGuide AI
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+An AI-powered health literacy assistant that helps users understand complex medical information — lab results, diagnoses, medications, and research papers — in plain language.
 
 ## Run & Operate
 
-- `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
+- `pnpm --filter @workspace/api-server run dev` — run the API server (port 8080)
+- `pnpm --filter @workspace/healthguide-ai run dev` — run the frontend (auto-assigned port)
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run build` — typecheck + build all packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- Required env: `DATABASE_URL` — Postgres connection string
+- Required env: `DATABASE_URL` — Postgres connection string (auto-managed by Replit)
+- Required env: `OPENAI_API_KEY` — OpenAI API key (stored as Replit Secret)
+
+## Vector Store Configuration
+
+Edit `config.json` at the project root to set your pre-existing OpenAI vector store ID:
+
+```json
+{ "vector_store_id": "vs_abc123..." }
+```
+
+If left empty, the assistant still works — users can upload their own documents in chat.
 
 ## Stack
 
 - pnpm workspaces, Node.js 24, TypeScript 5.9
 - API: Express 5
+- Frontend: React + Vite, TanStack Query, Tailwind CSS, Wouter
 - DB: PostgreSQL + Drizzle ORM
-- Validation: Zod (`zod/v4`), `drizzle-zod`
+- Validation: Zod v3, drizzle-zod
+- AI: OpenAI Assistants API (gpt-4o) with file_search tool + streaming SSE
 - API codegen: Orval (from OpenAPI spec)
 - Build: esbuild (CJS bundle)
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- `lib/api-spec/openapi.yaml` — single source of truth for API contracts
+- `lib/db/src/schema/` — Drizzle DB schema (timeline_entries, dictionary_entries)
+- `artifacts/api-server/src/routes/` — Express route handlers
+- `artifacts/api-server/src/lib/openai.ts` — OpenAI client + assistant initialization
+- `artifacts/healthguide-ai/src/` — React frontend (Chat, Timeline, Dictionary pages)
+- `config.json` — vector store ID configuration
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- The OpenAI assistant is initialized in the background on server startup (non-blocking) so the health check passes immediately.
+- Streaming chat uses raw SSE via fetch in the frontend, not React Query hooks, since React Query doesn't handle SSE natively.
+- File uploads go directly to OpenAI with `purpose="assistants"` and are attached per-message — the corpus vector store is never modified.
+- Medical term lookups are cached in the `dictionary_entries` table to avoid redundant OpenAI API calls.
+- Dark mode is the default; users can toggle via the sidebar.
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+- **Chat** — Streaming AI responses with expandable citation references, file upload, and starter questions
+- **Health Timeline** — Chronological log of health events (appointments, medications, lab results, diagnoses)
+- **Medical Dictionary** — AI-powered term lookup with simple explanations, pronunciation, and related terms
 
 ## User preferences
 
-_Populate as you build — explicit user instructions worth remembering across sessions._
+_Populate as you build._
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
+- After any OpenAPI spec change, run codegen before implementing routes or frontend changes
+- The `threadId` Express param must be cast with `as string` due to Express types returning `string | string[]`
+- `zod/v4` import path doesn't work in the api-server — use `zod` directly
+- File upload is NOT in the OpenAPI spec (multipart/form-data causes codegen issues) — it's a plain Express route at `POST /api/upload`
 
 ## Pointers
 

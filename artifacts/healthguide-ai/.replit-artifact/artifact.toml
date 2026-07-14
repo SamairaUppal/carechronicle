@@ -1,0 +1,27 @@
+kind = "web"
+previewPath = "/"
+title = "HealthGuide AI"
+version = "1.0.0"
+id = "artifacts/healthguide-ai"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 24261
+
+[services.development]
+run = "pnpm --filter @workspace/healthguide-ai run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/healthguide-ai", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/healthguide-ai/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "24261"
+BASE_PATH = "/"
