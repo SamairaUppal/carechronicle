@@ -53,7 +53,7 @@ export default function TimelinePage() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     createEntry.mutate(
-      { data: { title, description, eventDate: new Date(date).toISOString(), category } },
+      { data: { title, description, eventDate: date, category } },
       {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getListTimelineEntriesQueryKey() });
