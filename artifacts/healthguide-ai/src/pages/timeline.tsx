@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { format, parseISO } from "date-fns";
 import { 
   useListTimelineEntries, 
@@ -11,8 +11,7 @@ import {
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import { Loader2, Plus, Calendar, Pill, Activity, Stethoscope, AlertTriangle, FileText, X, ChevronRight } from "lucide-react";
+import { Loader2, Plus, Calendar, Pill, Activity, Stethoscope, AlertTriangle, FileText, X, ChevronRight, Sparkles } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { getListTimelineEntriesQueryKey } from "@workspace/api-client-react";
 
@@ -36,6 +35,148 @@ const CATEGORY_ICONS: Record<string, React.ReactNode> = {
   other: <ChevronRight className="w-4 h-4" />,
 };
 
+function SummaryModal({ onClose }: { onClose: () => void }) {
+  const [text, setText] = useState("");
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+    const ctrl = new AbortController();
+
+    (async () => {
+      try {
+        const res = await fetch(`${base}/api/health-timeline/summarize`, {
+          method: "POST",
+          signal: ctrl.signal,
+        });
+        if (!res.ok || !res.body) { setError("Failed to generate summary"); return; }
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buf = "";
+        while (true) {
+          const { done: d, value } = await reader.read();
+          if (d) break;
+          buf += decoder.decode(value, { stream: true });
+          const parts = buf.split("\n\n");
+          buf = parts.pop() ?? "";
+          for (const part of parts) {
+            if (!part.startsWith("data: ")) continue;
+            const msg = JSON.parse(part.slice(6));
+            if (msg.type === "delta") setText(t => t + msg.text);
+            if (msg.type === "done") setDone(true);
+            if (msg.type === "error") setError(msg.error);
+          }
+        }
+      } catch (e: any) {
+        if (e.name !== "AbortError") setError("Something went wrong");
+      }
+    })();
+
+    return () => ctrl.abort();
+  }, []);
+
+  // Auto-scroll as text streams in
+  useEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+  }, [text]);
+
+  // Render markdown sections into styled blocks
+  function renderSummary(raw: string) {
+    const sections = raw.split(/^## /m).filter(Boolean);
+    if (sections.length === 0) return <p className="text-muted-foreground text-sm leading-relaxed whitespace-pre-wrap">{raw}</p>;
+    return (
+      <div className="space-y-5">
+        {sections.map((section, i) => {
+          const newline = section.indexOf("\n");
+          const heading = newline === -1 ? section : section.slice(0, newline);
+          const body = newline === -1 ? "" : section.slice(newline + 1).trim();
+          const sectionColors: Record<string, string> = {
+            "Overview": "text-teal-400",
+            "Key Milestones": "text-blue-400",
+            "Patterns & Trends": "text-purple-400",
+            "Areas to Discuss with Your Doctor": "text-amber-400",
+            "Encouragement": "text-emerald-400",
+          };
+          const color = sectionColors[heading.trim()] ?? "text-primary";
+          return (
+            <div key={i} className="space-y-2">
+              <h3 className={`text-sm font-bold uppercase tracking-wider ${color}`}>{heading.trim()}</h3>
+              <div className="text-sm text-muted-foreground leading-relaxed space-y-1.5">
+                {body.split("\n").map((line, j) => {
+                  const bullet = line.match(/^[-*]\s+(.+)/);
+                  const numbered = line.match(/^\d+\.\s+(.+)/);
+                  if (bullet) return (
+                    <div key={j} className="flex gap-2 items-start">
+                      <span className="w-1.5 h-1.5 rounded-full bg-primary/60 shrink-0 mt-1.5" />
+                      <span>{bullet[1]}</span>
+                    </div>
+                  );
+                  if (numbered) return (
+                    <div key={j} className="flex gap-2 items-start">
+                      <span className={`text-xs font-bold shrink-0 mt-0.5 ${color}`}>{numbered[0].split(".")[0]}.</span>
+                      <span>{numbered[1]}</span>
+                    </div>
+                  );
+                  if (line.trim()) return <p key={j}>{line}</p>;
+                  return null;
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+      <div className="w-full max-w-2xl bg-card border border-border/60 rounded-2xl shadow-2xl flex flex-col max-h-[85vh] animate-in slide-in-from-bottom-4 duration-300">
+        {/* Header */}
+        <div className="flex items-center justify-between px-6 py-4 border-b border-border/50 shrink-0">
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-5 h-5 text-primary" />
+            <h2 className="font-semibold text-lg">Health Progress Summary</h2>
+          </div>
+          <button onClick={onClose} className="w-8 h-8 flex items-center justify-center rounded-full text-muted-foreground hover:bg-secondary transition-colors">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Body */}
+        <div ref={scrollRef} className="flex-1 overflow-y-auto px-6 py-5">
+          {error ? (
+            <div className="flex items-center gap-2 text-destructive text-sm">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              {error}
+            </div>
+          ) : text ? (
+            <div>
+              {renderSummary(text)}
+              {!done && <span className="inline-block w-2 h-4 bg-primary/70 rounded-sm ml-1 animate-pulse" />}
+            </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center py-12 gap-3 text-muted-foreground">
+              <Loader2 className="w-7 h-7 animate-spin text-primary" />
+              <span className="text-sm">Analyzing your health timeline...</span>
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        {done && (
+          <div className="px-6 py-4 border-t border-border/50 shrink-0">
+            <p className="text-xs text-muted-foreground">
+              This summary is for informational purposes only. Always consult your healthcare provider.
+            </p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function TimelinePage() {
   const { data: entries, isLoading } = useListTimelineEntries();
   const createEntry = useCreateTimelineEntry();
@@ -43,7 +184,8 @@ export default function TimelinePage() {
   const queryClient = useQueryClient();
 
   const [isAdding, setIsAdding] = useState(false);
-  
+  const [showSummary, setShowSummary] = useState(false);
+
   // Form State
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -86,11 +228,21 @@ export default function TimelinePage() {
             <h1 className="text-3xl font-bold tracking-tight mb-2">Health Timeline</h1>
             <p className="text-muted-foreground text-lg">Keep track of your medical history chronologically.</p>
           </div>
-          <Button onClick={() => setIsAdding(!isAdding)} className="rounded-full shadow-sm gap-2">
-            {isAdding ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-            <span className="hidden sm:inline">{isAdding ? "Cancel" : "Add Entry"}</span>
-          </Button>
+          <div className="flex items-center gap-2">
+            {sortedEntries.length > 0 && (
+              <Button variant="outline" onClick={() => setShowSummary(true)} className="rounded-full shadow-sm gap-2">
+                <Sparkles className="w-4 h-4" />
+                <span className="hidden sm:inline">Summarize Progress</span>
+              </Button>
+            )}
+            <Button onClick={() => setIsAdding(!isAdding)} className="rounded-full shadow-sm gap-2">
+              {isAdding ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+              <span className="hidden sm:inline">{isAdding ? "Cancel" : "Add Entry"}</span>
+            </Button>
+          </div>
         </div>
+
+        {showSummary && <SummaryModal onClose={() => setShowSummary(false)} />}
 
         {isAdding && (
           <Card className="mb-8 p-6 animate-in slide-in-from-top-4 fade-in duration-300 shadow-md border-primary/20">

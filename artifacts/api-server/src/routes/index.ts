@@ -6,6 +6,7 @@ import uploadRouter from "./upload";
 import timelineRouter from "./timeline";
 import dictionaryRouter from "./dictionary";
 import analyzeReportRouter from "./analyze-report";
+import summarizeTimelineRouter from "./summarize-timeline";
 
 const router: IRouter = Router();
 
@@ -16,5 +17,6 @@ router.use(uploadRouter);
 router.use(timelineRouter);
 router.use(dictionaryRouter);
 router.use(analyzeReportRouter);
+router.use(summarizeTimelineRouter);
 
 export default router;
