@@ -4,7 +4,7 @@ import { useTheme } from "@/components/theme-provider";
 import { useI18n, LANGUAGES, type Lang } from "@/lib/i18n";
 import { SETTINGS_STRINGS } from "@/lib/ui-strings";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import { CheckCircle2, Moon, Sun, User, Palette, AlertTriangle } from "lucide-react";
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -43,6 +43,12 @@ export default function SettingsPage() {
   const { theme, setTheme } = useTheme();
   const { lang, setLang } = useI18n();
 
+  const [firstName, setFirstName] = useState(user?.firstName ?? "");
+  const [lastName, setLastName] = useState(user?.lastName ?? "");
+  const [nameSaving, setNameSaving] = useState(false);
+  const [nameSaved, setNameSaved] = useState(false);
+  const [nameError, setNameError] = useState("");
+
   const [prefLang, setPrefLang] = useState<Lang>(lang);
   const [prefTheme, setPrefTheme] = useState<"light" | "dark">(
     theme === "light" ? "light" : "dark"
@@ -51,9 +57,23 @@ export default function SettingsPage() {
   const [saved, setSaved] = useState(false);
   const [deleteMsg, setDeleteMsg] = useState(false);
 
-  const displayName =
-    [user?.firstName, user?.lastName].filter(Boolean).join(" ") || "—";
   const email = user?.primaryEmailAddress?.emailAddress ?? "—";
+
+  const saveName = async () => {
+    if (!user) return;
+    setNameSaving(true);
+    setNameError("");
+    setNameSaved(false);
+    try {
+      await user.update({ firstName: firstName.trim(), lastName: lastName.trim() });
+      setNameSaved(true);
+      setTimeout(() => setNameSaved(false), 2500);
+    } catch (e: any) {
+      setNameError(e?.errors?.[0]?.message ?? "Failed to update name.");
+    } finally {
+      setNameSaving(false);
+    }
+  };
 
   const savePreferences = async () => {
     setSaving(true);
@@ -85,18 +105,42 @@ export default function SettingsPage() {
 
         {/* Account */}
         <Section title={SETTINGS_STRINGS.account} icon={User}>
-          <Field label={SETTINGS_STRINGS.name}>
-            <div className="px-3 py-2.5 bg-secondary/30 rounded-lg text-foreground text-sm border border-border/50">
-              {displayName}
-            </div>
-          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="First name">
+              <Input
+                value={firstName}
+                onChange={e => setFirstName(e.target.value)}
+                placeholder="First name"
+                className="bg-secondary/20"
+              />
+            </Field>
+            <Field label="Last name">
+              <Input
+                value={lastName}
+                onChange={e => setLastName(e.target.value)}
+                placeholder="Last name"
+                className="bg-secondary/20"
+              />
+            </Field>
+          </div>
+          {nameError && <p className="text-sm text-destructive">{nameError}</p>}
+          <Button
+            onClick={saveName}
+            disabled={nameSaving}
+            size="sm"
+            className="rounded-full px-5"
+          >
+            {nameSaving ? "Saving…" : nameSaved ? (
+              <span className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4" /> Saved!</span>
+            ) : "Update Name"}
+          </Button>
           <Field label={SETTINGS_STRINGS.email}>
             <div className="px-3 py-2.5 bg-secondary/30 rounded-lg text-foreground text-sm border border-border/50">
               {email}
             </div>
           </Field>
           <p className="text-xs text-muted-foreground">
-            To update your name or email, use your account profile.
+            To update your email address, contact support.
           </p>
         </Section>
 
