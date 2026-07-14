@@ -3,6 +3,9 @@ import multer from "multer";
 import { openai, getAssistantId, isReady } from "../lib/openai";
 import { toFile } from "openai";
 import { logger } from "../lib/logger";
+import { getAuth } from "@clerk/express";
+import { db } from "@workspace/db";
+import { reportAnalysesTable } from "@workspace/db/schema";
 
 const router = Router();
 const upload = multer({
@@ -30,7 +33,6 @@ Provide 5–7 specific, thoughtful questions the patient should bring to their n
 ---
 Remember: You are helping the patient understand their report, not diagnosing or prescribing. Always remind them to discuss findings with their healthcare provider.`;
 
-// POST /analyze-report — upload a medical report and get a structured analysis (SSE streaming)
 const LANG_INSTRUCTIONS: Record<string, string> = {
   en: "",
   hi: "\n\nIMPORTANT: Respond entirely in Hindi (हिन्दी) using Devanagari script.",
@@ -49,6 +51,7 @@ router.post(
 
     const lang = (req.query.lang as string) || "en";
     const langInstruction = LANG_INSTRUCTIONS[lang] ?? "";
+    const userId = getAuth(req)?.userId ?? null;
 
     const assistantId = getAssistantId();
     if (!isReady() || !assistantId) {
@@ -66,48 +69,30 @@ router.post(
     let threadId: string | null = null;
 
     try {
-      // Upload the file to OpenAI
-      res.write(
-        `data: ${JSON.stringify({ type: "status", text: "Uploading document..." })}\n\n`
-      );
+      res.write(`data: ${JSON.stringify({ type: "status", text: "Uploading document..." })}\n\n`);
 
       const file = await toFile(
-        new Blob([new Uint8Array(req.file.buffer)], {
-          type: req.file.mimetype,
-        }),
+        new Blob([new Uint8Array(req.file.buffer)], { type: req.file.mimetype }),
         req.file.originalname
       );
 
-      const uploaded = await openai.files.create({
-        file,
-        purpose: "assistants",
-      });
+      const uploaded = await openai.files.create({ file, purpose: "assistants" });
       uploadedFileId = uploaded.id;
 
-      res.write(
-        `data: ${JSON.stringify({ type: "status", text: "Analyzing report..." })}\n\n`
-      );
+      res.write(`data: ${JSON.stringify({ type: "status", text: "Analyzing report..." })}\n\n`);
 
-      // Create a temporary thread for this analysis
       const thread = await openai.beta.threads.create();
       threadId = thread.id;
 
-      // Send the analysis request
       await openai.beta.threads.messages.create(threadId, {
         role: "user",
         content: ANALYSIS_PROMPT + langInstruction,
-        attachments: [
-          {
-            file_id: uploadedFileId,
-            tools: [{ type: "file_search" }],
-          },
-        ],
+        attachments: [{ file_id: uploadedFileId, tools: [{ type: "file_search" }] }],
       });
 
-      // Stream the response
-      const stream = openai.beta.threads.runs.stream(threadId, {
-        assistant_id: assistantId,
-      });
+      const stream = openai.beta.threads.runs.stream(threadId, { assistant_id: assistantId });
+
+      let fullText = "";
 
       for await (const event of stream) {
         if (event.event === "thread.message.delta") {
@@ -115,9 +100,8 @@ router.post(
           if (delta.content) {
             for (const part of delta.content) {
               if (part.type === "text" && part.text?.value) {
-                res.write(
-                  `data: ${JSON.stringify({ type: "delta", text: part.text.value })}\n\n`
-                );
+                fullText += part.text.value;
+                res.write(`data: ${JSON.stringify({ type: "delta", text: part.text.value })}\n\n`);
               }
             }
           }
@@ -130,35 +114,35 @@ router.post(
             .map((c) => (c.type === "text" ? c.text.value : ""))
             .join("");
 
-          res.write(
-            `data: ${JSON.stringify({
-              type: "done",
-              content: textContent,
-              filename: req.file!.originalname,
-            })}\n\n`
-          );
+          // Save to history if user is authenticated
+          if (userId && textContent) {
+            try {
+              const [saved] = await db
+                .insert(reportAnalysesTable)
+                .values({ userId, fileName: req.file!.originalname, aiAnalysis: textContent })
+                .returning();
+              res.write(`data: ${JSON.stringify({ type: "done", content: textContent, filename: req.file!.originalname, savedId: saved.id })}\n\n`);
+            } catch (saveErr) {
+              logger.error({ saveErr }, "Failed to save report analysis");
+              res.write(`data: ${JSON.stringify({ type: "done", content: textContent, filename: req.file!.originalname })}\n\n`);
+            }
+          } else {
+            res.write(`data: ${JSON.stringify({ type: "done", content: textContent, filename: req.file!.originalname })}\n\n`);
+          }
         }
 
         if (event.event === "thread.run.failed") {
           const run = event.data;
-          res.write(
-            `data: ${JSON.stringify({
-              type: "error",
-              error: run.last_error?.message ?? "Analysis failed",
-            })}\n\n`
-          );
+          res.write(`data: ${JSON.stringify({ type: "error", error: run.last_error?.message ?? "Analysis failed" })}\n\n`);
         }
       }
 
       res.end();
     } catch (err) {
       logger.error({ err }, "Report analysis error");
-      res.write(
-        `data: ${JSON.stringify({ type: "error", error: "Failed to analyze report" })}\n\n`
-      );
+      res.write(`data: ${JSON.stringify({ type: "error", error: "Failed to analyze report" })}\n\n`);
       res.end();
     } finally {
-      // Clean up: delete the temporary thread (fire and forget)
       if (threadId) {
         openai.beta.threads.delete(threadId).catch(() => {});
       }

@@ -8,6 +8,12 @@ import dictionaryRouter from "./dictionary";
 import analyzeReportRouter from "./analyze-report";
 import summarizeTimelineRouter from "./summarize-timeline";
 import medicinesRouter from "./medicines";
+import usersRouter from "./users";
+import conversationsRouter from "./conversations";
+import reportHistoryRouter from "./report-history";
+import savedMedicationsRouter from "./saved-medications";
+import userSettingsRouter from "./user-settings";
+import dashboardRouter from "./dashboard";
 
 const router: IRouter = Router();
 
@@ -20,5 +26,11 @@ router.use(dictionaryRouter);
 router.use(analyzeReportRouter);
 router.use(summarizeTimelineRouter);
 router.use(medicinesRouter);
+router.use(usersRouter);
+router.use(conversationsRouter);
+router.use(reportHistoryRouter);
+router.use(savedMedicationsRouter);
+router.use(userSettingsRouter);
+router.use(dashboardRouter);
 
 export default router;

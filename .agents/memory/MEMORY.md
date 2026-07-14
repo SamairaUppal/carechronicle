@@ -1,0 +1,2 @@
+- [Clerk auth setup](clerk-auth-setup.md) — VitaLens uses Replit-managed Clerk; cookie-based on web; proxy middleware required in api-server.
+- [User account system](user-account-system.md) — Full DB schema + API routes; Clerk userId FK for all user data; conversations replace /api/threads.

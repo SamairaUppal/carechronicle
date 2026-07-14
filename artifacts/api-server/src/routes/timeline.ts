@@ -1,8 +1,9 @@
 import { Router, type Request, type Response } from "express";
 import { db, timelineEntriesTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import { z } from "zod";
 import { TIMELINE_CATEGORIES } from "@workspace/db";
+import { getAuth } from "@clerk/express";
 
 const router = Router();
 
@@ -13,13 +14,26 @@ const TimelineInputSchema = z.object({
   eventDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
 });
 
+function getUserId(req: Request): string | null {
+  return getAuth(req)?.userId ?? null;
+}
+
 // GET /health-timeline
 router.get("/health-timeline", async (req: Request, res: Response) => {
   try {
-    const entries = await db
-      .select()
-      .from(timelineEntriesTable)
-      .orderBy(timelineEntriesTable.eventDate);
+    const userId = getUserId(req);
+    const entries = userId
+      ? await db
+          .select()
+          .from(timelineEntriesTable)
+          .where(eq(timelineEntriesTable.userId, userId))
+          .orderBy(timelineEntriesTable.eventDate)
+      : await db
+          .select()
+          .from(timelineEntriesTable)
+          .where(eq(timelineEntriesTable.userId, ""))  // empty if no auth
+          .orderBy(timelineEntriesTable.eventDate);
+
     res.json(
       entries.map((e) => ({
         id: e.id,
@@ -45,9 +59,10 @@ router.post("/health-timeline", async (req: Request, res: Response) => {
   }
 
   try {
+    const userId = getUserId(req);
     const [entry] = await db
       .insert(timelineEntriesTable)
-      .values(parsed.data)
+      .values({ ...parsed.data, userId: userId ?? undefined })
       .returning();
     res.status(201).json({
       id: entry.id,
@@ -72,7 +87,13 @@ router.delete("/health-timeline/:id", async (req: Request, res: Response) => {
   }
 
   try {
-    await db.delete(timelineEntriesTable).where(eq(timelineEntriesTable.id, id));
+    const userId = getUserId(req);
+    // Only delete if owned by user (or no auth for backward compat)
+    const whereClause = userId
+      ? and(eq(timelineEntriesTable.id, id), eq(timelineEntriesTable.userId, userId))
+      : eq(timelineEntriesTable.id, id);
+
+    await db.delete(timelineEntriesTable).where(whereClause);
     res.status(204).end();
   } catch (err) {
     req.log.error({ err }, "Failed to delete timeline entry");

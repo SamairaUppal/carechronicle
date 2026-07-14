@@ -1,4 +1,5 @@
 import { pgTable, serial, text, date, timestamp } from "drizzle-orm/pg-core";
+import { usersTable } from "./users";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -16,6 +17,7 @@ export type TimelineCategory = (typeof TIMELINE_CATEGORIES)[number];
 
 export const timelineEntriesTable = pgTable("timeline_entries", {
   id: serial("id").primaryKey(),
+  userId: text("user_id").references(() => usersTable.id, { onDelete: "cascade" }),
   title: text("title").notNull(),
   description: text("description"),
   category: text("category").notNull().$type<TimelineCategory>(),

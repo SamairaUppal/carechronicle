@@ -1,0 +1,182 @@
+import { useState } from "react";
+import { useUser } from "@clerk/react";
+import { useTheme } from "@/components/theme-provider";
+import { useI18n, LANGUAGES, type Lang } from "@/lib/i18n";
+import { SETTINGS_STRINGS } from "@/lib/ui-strings";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { CheckCircle2, Moon, Sun, User, Palette, AlertTriangle } from "lucide-react";
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+function Section({
+  title,
+  icon: Icon,
+  children,
+}: {
+  title: string;
+  icon: React.ComponentType<{ className?: string }>;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="bg-card border border-border/50 rounded-2xl overflow-hidden">
+      <div className="flex items-center gap-2 px-6 py-4 border-b border-border/40">
+        <Icon className="w-4 h-4 text-primary" />
+        <h2 className="font-semibold text-foreground">{title}</h2>
+      </div>
+      <div className="px-6 py-5 space-y-4">{children}</div>
+    </div>
+  );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-1.5">
+      <label className="text-sm font-medium text-muted-foreground">{label}</label>
+      {children}
+    </div>
+  );
+}
+
+export default function SettingsPage() {
+  const { user } = useUser();
+  const { theme, setTheme } = useTheme();
+  const { lang, setLang } = useI18n();
+
+  const [prefLang, setPrefLang] = useState<Lang>(lang);
+  const [prefTheme, setPrefTheme] = useState<"light" | "dark">(
+    theme === "light" ? "light" : "dark"
+  );
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [deleteMsg, setDeleteMsg] = useState(false);
+
+  const displayName =
+    [user?.firstName, user?.lastName].filter(Boolean).join(" ") || "—";
+  const email = user?.primaryEmailAddress?.emailAddress ?? "—";
+
+  const savePreferences = async () => {
+    setSaving(true);
+    setSaved(false);
+    try {
+      await fetch(`${base}/api/settings`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ preferredLanguage: prefLang, theme: prefTheme }),
+      });
+      setLang(prefLang);
+      setTheme(prefTheme);
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2500);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col h-full bg-background overflow-y-auto">
+      <div className="max-w-2xl mx-auto w-full px-4 md:px-8 py-8 space-y-6">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground">{SETTINGS_STRINGS.title}</h1>
+          <p className="text-muted-foreground text-sm mt-1">Manage your account and preferences.</p>
+        </div>
+
+        {/* Account */}
+        <Section title={SETTINGS_STRINGS.account} icon={User}>
+          <Field label={SETTINGS_STRINGS.name}>
+            <div className="px-3 py-2.5 bg-secondary/30 rounded-lg text-foreground text-sm border border-border/50">
+              {displayName}
+            </div>
+          </Field>
+          <Field label={SETTINGS_STRINGS.email}>
+            <div className="px-3 py-2.5 bg-secondary/30 rounded-lg text-foreground text-sm border border-border/50">
+              {email}
+            </div>
+          </Field>
+          <p className="text-xs text-muted-foreground">
+            To update your name or email, use your account profile.
+          </p>
+        </Section>
+
+        {/* Preferences */}
+        <Section title={SETTINGS_STRINGS.preferences} icon={Palette}>
+          <Field label={SETTINGS_STRINGS.language}>
+            <div className="grid grid-cols-2 gap-2">
+              {LANGUAGES.map((l) => (
+                <button
+                  key={l.code}
+                  onClick={() => setPrefLang(l.code as Lang)}
+                  className={`flex items-center gap-3 px-3 py-2.5 rounded-lg border text-sm transition-colors ${
+                    prefLang === l.code
+                      ? "border-primary/60 bg-primary/10 text-primary"
+                      : "border-border/50 bg-secondary/20 text-muted-foreground hover:bg-secondary/40"
+                  }`}
+                >
+                  <span className="text-base">{l.flag}</span>
+                  <span className="font-medium">{l.native}</span>
+                </button>
+              ))}
+            </div>
+          </Field>
+
+          <Field label={SETTINGS_STRINGS.theme}>
+            <div className="flex gap-2">
+              {(["light", "dark"] as const).map((t) => (
+                <button
+                  key={t}
+                  onClick={() => setPrefTheme(t)}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-lg border text-sm font-medium transition-colors ${
+                    prefTheme === t
+                      ? "border-primary/60 bg-primary/10 text-primary"
+                      : "border-border/50 bg-secondary/20 text-muted-foreground hover:bg-secondary/40"
+                  }`}
+                >
+                  {t === "light" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+                  {t === "light" ? SETTINGS_STRINGS.themeLight : SETTINGS_STRINGS.themeDark}
+                </button>
+              ))}
+            </div>
+          </Field>
+
+          <div className="pt-2">
+            <Button onClick={savePreferences} disabled={saving} className="rounded-full px-6">
+              {saving ? (
+                "Saving…"
+              ) : saved ? (
+                <span className="flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4" />
+                  {SETTINGS_STRINGS.saved}
+                </span>
+              ) : (
+                SETTINGS_STRINGS.save
+              )}
+            </Button>
+          </div>
+        </Section>
+
+        {/* Danger Zone */}
+        <Section title={SETTINGS_STRINGS.dangerZone} icon={AlertTriangle}>
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground">
+              Permanently delete your account and all your data.
+            </p>
+            <Button
+              variant="outline"
+              className="border-destructive/40 text-destructive hover:bg-destructive/10"
+              onClick={() => setDeleteMsg(true)}
+            >
+              {SETTINGS_STRINGS.deleteAccount}
+            </Button>
+            {deleteMsg && (
+              <p className="text-sm text-muted-foreground bg-secondary/30 border border-border/50 rounded-lg px-4 py-3">
+                {SETTINGS_STRINGS.deleteComingSoon}
+              </p>
+            )}
+          </div>
+        </Section>
+      </div>
+    </div>
+  );
+}

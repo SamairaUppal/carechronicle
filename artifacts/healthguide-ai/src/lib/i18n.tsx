@@ -20,7 +20,7 @@ export const LANG_INSTRUCTIONS: Record<Lang, string> = {
 const T = {
   en: {
     // Layout
-    nav: { chat: "Chat", reports: "Reports", timeline: "Timeline", dictionary: "Dictionary", medicines: "Medicines" },
+    nav: { chat: "Chat", reports: "Reports", timeline: "Timeline", dictionary: "Dictionary", medicines: "Medicines", dashboard: "Dashboard", settings: "Settings" },
     // note: en nav already has medicines above
     theme: { light: "Light Mode", dark: "Dark Mode" },
     language: "Language",
@@ -146,7 +146,7 @@ const T = {
   },
 
   hi: {
-    nav: { chat: "चैट", reports: "रिपोर्ट", timeline: "समयरेखा", dictionary: "शब्दकोश", medicines: "दवाएं" },
+    nav: { chat: "चैट", reports: "रिपोर्ट", timeline: "समयरेखा", dictionary: "शब्दकोश", medicines: "दवाएं", dashboard: "डैशबोर्ड", settings: "सेटिंग्स" },
     theme: { light: "लाइट मोड", dark: "डार्क मोड" },
     language: "भाषा",
 
@@ -265,7 +265,7 @@ const T = {
   },
 
   es: {
-    nav: { chat: "Chat", reports: "Informes", timeline: "Cronología", dictionary: "Diccionario", medicines: "Medicamentos" },
+    nav: { chat: "Chat", reports: "Informes", timeline: "Cronología", dictionary: "Diccionario", medicines: "Medicamentos", dashboard: "Panel", settings: "Ajustes" },
     theme: { light: "Modo Claro", dark: "Modo Oscuro" },
     language: "Idioma",
 
@@ -384,7 +384,7 @@ const T = {
   },
 
   zh: {
-    nav: { chat: "聊天", reports: "报告", timeline: "时间线", dictionary: "词典", medicines: "药物查询" },
+    nav: { chat: "聊天", reports: "报告", timeline: "时间线", dictionary: "词典", medicines: "药物查询", dashboard: "仪表板", settings: "设置" },
     theme: { light: "浅色模式", dark: "深色模式" },
     language: "语言",
 

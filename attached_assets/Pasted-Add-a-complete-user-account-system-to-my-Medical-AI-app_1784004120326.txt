@@ -1,0 +1,180 @@
+Add a complete user account system to my Medical AI application.
+
+### Authentication
+
+* Allow users to create an account using email and password.
+* Allow users to securely log in and log out.
+* Store passwords securely using password hashing (never plain text).
+* Keep users logged in between sessions until they log out.
+* Include a "Forgot Password" feature if possible.
+
+### User Database
+
+Create a database so every user has their own private account and data. Users should only be able to access their own information.
+
+Store the following information for each user:
+
+#### Profile
+
+* Name
+* Email
+* Preferred language
+* Date account created
+
+---
+
+## AI Chat History
+
+My app has a Free Chat feature. I want every conversation to be permanently saved.
+
+Please:
+
+* Save every user message and every AI response.
+* Organize conversations by date and time.
+* Allow users to reopen previous conversations and continue chatting from where they left off.
+* Include a "New Chat" button that starts a fresh conversation while keeping all previous chats saved.
+* Load the user's previous chat history whenever they log back into their account.
+
+---
+
+## Medical Report History
+
+Whenever a user uploads a medical report:
+
+* Save the original uploaded file (if possible).
+* Save the extracted text.
+* Save the AI-generated explanation.
+* Save the simplified summary.
+* Save highlighted medical terms.
+* Save the upload date.
+* Save the detected lab values, medications, and diagnoses (if applicable).
+* Allow users to reopen previously uploaded reports anytime.
+* Display all saved reports in a Medical Reports page or dashboard.
+
+---
+
+## Preserve the Existing Health Timeline
+
+My app already has a **Health Timeline** feature where users manually record doctor appointments, treatments, symptoms, medications, and other important medical events.
+
+**Do NOT remove, replace, or overwrite this feature.**
+
+Instead:
+
+* Keep the existing timeline exactly as it works now.
+* Connect it to the user's account so it is permanently stored in the database.
+* Timeline entries should never disappear after logging out.
+* Existing entries should never be deleted unless the user explicitly deletes them.
+* Users should be able to continue adding appointments over months or years.
+* The timeline should become a permanent health history that tracks long-term progress.
+
+Each timeline entry should include:
+
+* Date
+* Appointment title
+* Doctor or clinic (if entered)
+* Symptoms
+* Treatments
+* Medications
+* Notes
+* Any additional information the user enters
+
+Users should also be able to:
+
+* Edit existing timeline entries.
+* Delete individual entries if they choose.
+* View entries in chronological order.
+* Search or filter previous timeline entries.
+
+If a medical report is uploaded, allow the user to optionally create a timeline entry from that report automatically while still allowing them to edit the information before saving.
+
+---
+
+## Medication History
+
+Save medications detected from reports or added manually by the user.
+
+For each medication, store:
+
+* Medication name
+* AI explanation
+* Date added
+* User notes
+
+---
+
+## Doctor Visit Notes
+
+Save:
+
+* AI-generated questions to ask the doctor.
+* Appointment summaries.
+* User notes.
+
+---
+
+## Settings
+
+Save user preferences such as:
+
+* Preferred language
+* Light/Dark mode
+* Other app settings
+
+---
+
+## Dashboard
+
+After logging in, users should see a personalized dashboard showing:
+
+* Recent AI chats
+* Recently uploaded medical reports
+* Their Health Timeline
+* Saved medications
+* Quick actions (Upload Report, Free Chat, Health Timeline, Medical Dictionary, Medication Assistant)
+
+---
+
+## Privacy & Security
+
+* Users must only be able to access their own data.
+* Protect all authenticated routes.
+* Never expose another user's information.
+* Validate uploaded files before processing.
+* Use secure authentication and best security practices.
+
+---
+
+## Database
+
+Use a proper database (preferably PostgreSQL or Supabase PostgreSQL if available).
+
+Create relational tables for:
+
+* Users
+* Conversations
+* Messages
+* Medical Reports
+* Timeline Entries
+* Medications
+* Doctor Visit Notes
+* User Settings
+
+Every record should be linked to the authenticated user's unique ID.
+
+---
+
+## Final Goal
+
+Implement both the frontend and backend so that all user data is automatically saved and restored whenever the user logs in.
+
+Nothing should be lost after logging out, including:
+
+* AI chat history
+* Uploaded medical reports and AI analyses
+* Health Timeline entries
+* Medications
+* Doctor visit notes
+* User settings
+
+The Health Timeline is one of the core features of the app and should function as a permanent, long-term medical history that users can build over many months or years.
