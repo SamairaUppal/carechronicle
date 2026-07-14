@@ -49,6 +49,12 @@ export default function SettingsPage() {
   const [nameSaved, setNameSaved] = useState(false);
   const [nameError, setNameError] = useState("");
 
+  const [newEmail, setNewEmail] = useState("");
+  const [emailStep, setEmailStep] = useState<"idle" | "sending" | "verify" | "done">("idle");
+  const [verifyCode, setVerifyCode] = useState("");
+  const [emailError, setEmailError] = useState("");
+  const [pendingEmailObj, setPendingEmailObj] = useState<any>(null);
+
   const [prefLang, setPrefLang] = useState<Lang>(lang);
   const [prefTheme, setPrefTheme] = useState<"light" | "dark">(
     theme === "light" ? "light" : "dark"
@@ -58,6 +64,38 @@ export default function SettingsPage() {
   const [deleteMsg, setDeleteMsg] = useState(false);
 
   const email = user?.primaryEmailAddress?.emailAddress ?? "—";
+
+  const sendEmailCode = async () => {
+    if (!user || !newEmail.trim()) return;
+    setEmailStep("sending");
+    setEmailError("");
+    try {
+      const emailObj = await user.createEmailAddress({ email: newEmail.trim() });
+      await emailObj.prepareVerification({ strategy: "email_code" });
+      setPendingEmailObj(emailObj);
+      setEmailStep("verify");
+    } catch (e: any) {
+      setEmailError(e?.errors?.[0]?.message ?? "Failed to send code.");
+      setEmailStep("idle");
+    }
+  };
+
+  const verifyEmail = async () => {
+    if (!pendingEmailObj) return;
+    setEmailError("");
+    try {
+      await pendingEmailObj.attemptVerification({ code: verifyCode });
+      await pendingEmailObj.makeDefaultSecondFactor();
+      // set as primary
+      await user!.update({ primaryEmailAddressId: pendingEmailObj.id });
+      setEmailStep("done");
+      setNewEmail("");
+      setVerifyCode("");
+      setPendingEmailObj(null);
+    } catch (e: any) {
+      setEmailError(e?.errors?.[0]?.message ?? "Invalid code. Please try again.");
+    }
+  };
 
   const saveName = async () => {
     if (!user) return;
@@ -139,9 +177,61 @@ export default function SettingsPage() {
               {email}
             </div>
           </Field>
-          <p className="text-xs text-muted-foreground">
-            To update your email address, contact support.
-          </p>
+
+          {emailStep === "done" ? (
+            <p className="text-sm text-emerald-500 flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4" /> Email updated successfully!
+            </p>
+          ) : emailStep === "verify" ? (
+            <div className="space-y-2">
+              <p className="text-sm text-muted-foreground">
+                A verification code was sent to <strong>{newEmail}</strong>. Enter it below:
+              </p>
+              <div className="flex gap-2">
+                <Input
+                  value={verifyCode}
+                  onChange={e => setVerifyCode(e.target.value)}
+                  placeholder="6-digit code"
+                  maxLength={6}
+                  className="bg-secondary/20 w-36"
+                />
+                <Button onClick={verifyEmail} size="sm" className="rounded-full">
+                  Verify
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => { setEmailStep("idle"); setPendingEmailObj(null); setVerifyCode(""); }}
+                >
+                  Cancel
+                </Button>
+              </div>
+              {emailError && <p className="text-sm text-destructive">{emailError}</p>}
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <Field label="New email address">
+                <div className="flex gap-2">
+                  <Input
+                    value={newEmail}
+                    onChange={e => setNewEmail(e.target.value)}
+                    placeholder="new@email.com"
+                    type="email"
+                    className="bg-secondary/20"
+                  />
+                  <Button
+                    onClick={sendEmailCode}
+                    disabled={!newEmail.trim() || emailStep === "sending"}
+                    size="sm"
+                    className="rounded-full shrink-0"
+                  >
+                    {emailStep === "sending" ? "Sending…" : "Send Code"}
+                  </Button>
+                </div>
+              </Field>
+              {emailError && <p className="text-sm text-destructive">{emailError}</p>}
+            </div>
+          )}
         </Section>
 
         {/* Preferences */}
