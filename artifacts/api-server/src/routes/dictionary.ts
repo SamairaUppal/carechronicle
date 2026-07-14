@@ -16,8 +16,7 @@ router.get("/dictionary", async (req: Request, res: Response) => {
     const entries = await db
       .select()
       .from(dictionaryEntriesTable)
-      .orderBy(desc(dictionaryEntriesTable.createdAt))
-      .limit(50);
+      .orderBy(desc(dictionaryEntriesTable.createdAt));
     res.json(
       entries.map((e) => ({
         id: e.id,
