@@ -216,6 +216,19 @@ export default function MedicinesPage() {
     });
   };
 
+  const saveMedToDb = async (name: string, aiExplanation: string) => {
+    try {
+      const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+      await fetch(`${base}/api/saved-medications`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, aiExplanation, source: "lookup" }),
+      });
+    } catch {
+      // non-critical — don't surface to user
+    }
+  };
+
   const handleSearch = async (e?: React.FormEvent, term?: string) => {
     if (e) e.preventDefault();
     
@@ -254,6 +267,7 @@ export default function MedicinesPage() {
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
+      let accumulatedText = "";
 
       while (true) {
         const { done, value } = await reader.read();
@@ -268,10 +282,12 @@ export default function MedicinesPage() {
             try {
               const parsed = JSON.parse(line.slice(6));
               if (parsed.type === "delta") {
+                accumulatedText += parsed.text || "";
                 setFullText(prev => prev + (parsed.text || ""));
               } else if (parsed.type === "done") {
                 setStatus('done');
                 saveRecentSearch(query);
+                saveMedToDb(query, accumulatedText);
               } else if (parsed.type === "error") {
                 setStatus('error');
                 setErrorMsg(parsed.error || t.medicines.errorFailed);
@@ -284,8 +300,14 @@ export default function MedicinesPage() {
       }
       
       // If loop exited normally without setting done/error explicitly
-      setStatus(prev => prev === 'error' ? 'error' : 'done');
-      saveRecentSearch(query);
+      setStatus(prev => {
+        if (prev !== 'error' && prev !== 'done') {
+          saveRecentSearch(query);
+          saveMedToDb(query, accumulatedText);
+          return 'done';
+        }
+        return prev;
+      });
       
     } catch (err: any) {
       if (err.name === 'AbortError') return;
