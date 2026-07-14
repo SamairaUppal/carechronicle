@@ -6,6 +6,7 @@
   "scripts": {
     "hello": "tsx ./src/hello.ts",
     "create-vector-store": "tsx ./src/create-vector-store.ts",
+    "add-to-vector-store": "tsx ./src/add-to-vector-store.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
