@@ -103,7 +103,10 @@ export default function SettingsPage() {
     setNameError("");
     setNameSaved(false);
     try {
-      await user.update({ firstName: firstName.trim(), lastName: lastName.trim() });
+      await user.update({
+        firstName: firstName.trim() || undefined,
+        lastName: lastName.trim() || undefined,
+      });
       setNameSaved(true);
       setTimeout(() => setNameSaved(false), 2500);
     } catch (e: any) {
