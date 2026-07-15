@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useUser } from "@clerk/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTheme } from "@/components/theme-provider";
@@ -52,10 +52,12 @@ export default function SettingsPage() {
   });
   const [displayName, setDisplayName] = useState("");
   const [nameReady, setNameReady] = useState(false);
-  if (dbUser && !nameReady) {
-    setDisplayName(dbUser.name ?? "");
-    setNameReady(true);
-  }
+  useEffect(() => {
+    if (dbUser && !nameReady) {
+      setDisplayName(dbUser.name ?? "");
+      setNameReady(true);
+    }
+  }, [dbUser, nameReady]);
   const [nameSaving, setNameSaving] = useState(false);
   const [nameSaved, setNameSaved] = useState(false);
   const [nameError, setNameError] = useState("");
