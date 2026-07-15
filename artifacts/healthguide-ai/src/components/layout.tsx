@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { MessageSquare, Clock, BookOpen, Moon, Sun, Aperture, FileText, ChevronDown, Pill, LayoutDashboard, Settings, LogOut } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import { useTheme } from "./theme-provider";
 import { useI18n, LANGUAGES, type Lang } from "@/lib/i18n";
 import { useUser, useClerk } from "@clerk/react";
@@ -62,11 +63,18 @@ function UserSection() {
   const { user } = useUser();
   const { signOut } = useClerk();
 
-  const displayName = [user?.firstName, user?.lastName].filter(Boolean).join(" ") || "Account";
+  const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+  const { data: dbUser } = useQuery<{ name?: string | null }>({
+    queryKey: ["users/me"],
+    queryFn: () => fetch(`${base}/api/users/me`).then(r => r.json()),
+    staleTime: 30_000,
+  });
+
   const email = user?.primaryEmailAddress?.emailAddress ?? "";
+  const displayName = dbUser?.name || email.split("@")[0] || "Account";
   const initials = displayName
     .split(" ")
-    .map(n => n[0])
+    .map((n: string) => n[0])
     .join("")
     .slice(0, 2)
     .toUpperCase();

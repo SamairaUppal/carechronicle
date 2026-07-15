@@ -37,13 +37,13 @@ function relativeTime(dateStr: string) {
   return date.toLocaleDateString();
 }
 
-function greeting(firstName?: string | null) {
+function greeting(name?: string | null) {
   const hour = new Date().getHours();
   const time =
     hour < 12 ? DASHBOARD.morning : hour < 17 ? DASHBOARD.afternoon : DASHBOARD.evening;
-  const name = firstName?.trim();
-  if (!name) return DASHBOARD.greetingGeneric;
-  return `Good ${time}, ${name}!`;
+  const firstName = name?.split(" ")[0]?.trim();
+  if (!firstName) return DASHBOARD.greetingGeneric;
+  return `Good ${time}, ${firstName}!`;
 }
 
 function SectionCard({

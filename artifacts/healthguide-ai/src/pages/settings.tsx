@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useUser } from "@clerk/react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTheme } from "@/components/theme-provider";
 import { useI18n, LANGUAGES, type Lang } from "@/lib/i18n";
 import { SETTINGS_STRINGS } from "@/lib/ui-strings";
@@ -40,21 +41,33 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 export default function SettingsPage() {
   const { user } = useUser();
+  const qc = useQueryClient();
   const { theme, setTheme } = useTheme();
   const { lang, setLang } = useI18n();
 
-  const [firstName, setFirstName] = useState(user?.firstName ?? "");
-  const [lastName, setLastName] = useState(user?.lastName ?? "");
+  // DB-backed display name
+  const { data: dbUser } = useQuery<{ name?: string | null }>({
+    queryKey: ["users/me"],
+    queryFn: () => fetch(`${base}/api/users/me`).then(r => r.json()),
+  });
+  const [displayName, setDisplayName] = useState("");
+  const [nameReady, setNameReady] = useState(false);
+  if (dbUser && !nameReady) {
+    setDisplayName(dbUser.name ?? "");
+    setNameReady(true);
+  }
   const [nameSaving, setNameSaving] = useState(false);
   const [nameSaved, setNameSaved] = useState(false);
   const [nameError, setNameError] = useState("");
 
+  // Email change flow
   const [newEmail, setNewEmail] = useState("");
   const [emailStep, setEmailStep] = useState<"idle" | "sending" | "verify" | "done">("idle");
   const [verifyCode, setVerifyCode] = useState("");
   const [emailError, setEmailError] = useState("");
   const [pendingEmailObj, setPendingEmailObj] = useState<any>(null);
 
+  // Preferences
   const [prefLang, setPrefLang] = useState<Lang>(lang);
   const [prefTheme, setPrefTheme] = useState<"light" | "dark">(
     theme === "light" ? "light" : "dark"
@@ -64,6 +77,28 @@ export default function SettingsPage() {
   const [deleteMsg, setDeleteMsg] = useState(false);
 
   const email = user?.primaryEmailAddress?.emailAddress ?? "—";
+
+  const saveName = async () => {
+    if (!displayName.trim()) return;
+    setNameSaving(true);
+    setNameError("");
+    setNameSaved(false);
+    try {
+      const res = await fetch(`${base}/api/users/name`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: displayName.trim() }),
+      });
+      if (!res.ok) throw new Error("Failed");
+      qc.invalidateQueries({ queryKey: ["users/me"] });
+      setNameSaved(true);
+      setTimeout(() => setNameSaved(false), 2500);
+    } catch {
+      setNameError("Failed to update name. Please try again.");
+    } finally {
+      setNameSaving(false);
+    }
+  };
 
   const sendEmailCode = async () => {
     if (!user || !newEmail.trim()) return;
@@ -86,7 +121,6 @@ export default function SettingsPage() {
     try {
       await pendingEmailObj.attemptVerification({ code: verifyCode });
       await pendingEmailObj.makeDefaultSecondFactor();
-      // set as primary
       await user!.update({ primaryEmailAddressId: pendingEmailObj.id });
       setEmailStep("done");
       setNewEmail("");
@@ -94,25 +128,6 @@ export default function SettingsPage() {
       setPendingEmailObj(null);
     } catch (e: any) {
       setEmailError(e?.errors?.[0]?.message ?? "Invalid code. Please try again.");
-    }
-  };
-
-  const saveName = async () => {
-    if (!user) return;
-    setNameSaving(true);
-    setNameError("");
-    setNameSaved(false);
-    try {
-      await user.update({
-        firstName: firstName.trim() || undefined,
-        lastName: lastName.trim() || undefined,
-      });
-      setNameSaved(true);
-      setTimeout(() => setNameSaved(false), 2500);
-    } catch (e: any) {
-      setNameError(e?.errors?.[0]?.message ?? "Failed to update name.");
-    } finally {
-      setNameSaving(false);
     }
   };
 
@@ -129,8 +144,8 @@ export default function SettingsPage() {
       setTheme(prefTheme);
       setSaved(true);
       setTimeout(() => setSaved(false), 2500);
-    } catch (e) {
-      console.error(e);
+    } catch {
+      // silent
     } finally {
       setSaving(false);
     }
@@ -146,35 +161,28 @@ export default function SettingsPage() {
 
         {/* Account */}
         <Section title={SETTINGS_STRINGS.account} icon={User}>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="First name">
+          <Field label="Display name">
+            <div className="flex gap-2">
               <Input
-                value={firstName}
-                onChange={e => setFirstName(e.target.value)}
-                placeholder="First name"
+                value={displayName}
+                onChange={e => setDisplayName(e.target.value)}
+                placeholder="Your name"
                 className="bg-secondary/20"
               />
-            </Field>
-            <Field label="Last name">
-              <Input
-                value={lastName}
-                onChange={e => setLastName(e.target.value)}
-                placeholder="Last name"
-                className="bg-secondary/20"
-              />
-            </Field>
-          </div>
-          {nameError && <p className="text-sm text-destructive">{nameError}</p>}
-          <Button
-            onClick={saveName}
-            disabled={nameSaving}
-            size="sm"
-            className="rounded-full px-5"
-          >
-            {nameSaving ? "Saving…" : nameSaved ? (
-              <span className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4" /> Saved!</span>
-            ) : "Update Name"}
-          </Button>
+              <Button
+                onClick={saveName}
+                disabled={nameSaving || !displayName.trim()}
+                size="sm"
+                className="rounded-full shrink-0"
+              >
+                {nameSaving ? "Saving…" : nameSaved ? (
+                  <span className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4" />Saved!</span>
+                ) : "Save"}
+              </Button>
+            </div>
+            {nameError && <p className="text-sm text-destructive mt-1">{nameError}</p>}
+          </Field>
+
           <Field label={SETTINGS_STRINGS.email}>
             <div className="px-3 py-2.5 bg-secondary/30 rounded-lg text-foreground text-sm border border-border/50">
               {email}
@@ -198,14 +206,9 @@ export default function SettingsPage() {
                   maxLength={6}
                   className="bg-secondary/20 w-36"
                 />
-                <Button onClick={verifyEmail} size="sm" className="rounded-full">
-                  Verify
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => { setEmailStep("idle"); setPendingEmailObj(null); setVerifyCode(""); }}
-                >
+                <Button onClick={verifyEmail} size="sm" className="rounded-full">Verify</Button>
+                <Button variant="ghost" size="sm"
+                  onClick={() => { setEmailStep("idle"); setPendingEmailObj(null); setVerifyCode(""); }}>
                   Cancel
                 </Button>
               </div>
@@ -241,7 +244,7 @@ export default function SettingsPage() {
         <Section title={SETTINGS_STRINGS.preferences} icon={Palette}>
           <Field label={SETTINGS_STRINGS.language}>
             <div className="grid grid-cols-2 gap-2">
-              {LANGUAGES.map((l) => (
+              {LANGUAGES.map(l => (
                 <button
                   key={l.code}
                   onClick={() => setPrefLang(l.code as Lang)}
@@ -260,7 +263,7 @@ export default function SettingsPage() {
 
           <Field label={SETTINGS_STRINGS.theme}>
             <div className="flex gap-2">
-              {(["light", "dark"] as const).map((t) => (
+              {(["light", "dark"] as const).map(t => (
                 <button
                   key={t}
                   onClick={() => setPrefTheme(t)}
@@ -279,39 +282,30 @@ export default function SettingsPage() {
 
           <div className="pt-2">
             <Button onClick={savePreferences} disabled={saving} className="rounded-full px-6">
-              {saving ? (
-                "Saving…"
-              ) : saved ? (
+              {saving ? "Saving…" : saved ? (
                 <span className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4" />
-                  {SETTINGS_STRINGS.saved}
+                  <CheckCircle2 className="w-4 h-4" />{SETTINGS_STRINGS.saved}
                 </span>
-              ) : (
-                SETTINGS_STRINGS.save
-              )}
+              ) : SETTINGS_STRINGS.save}
             </Button>
           </div>
         </Section>
 
         {/* Danger Zone */}
         <Section title={SETTINGS_STRINGS.dangerZone} icon={AlertTriangle}>
-          <div className="space-y-3">
-            <p className="text-sm text-muted-foreground">
-              Permanently delete your account and all your data.
+          <p className="text-sm text-muted-foreground">Permanently delete your account and all your data.</p>
+          <Button
+            variant="outline"
+            className="border-destructive/40 text-destructive hover:bg-destructive/10"
+            onClick={() => setDeleteMsg(true)}
+          >
+            {SETTINGS_STRINGS.deleteAccount}
+          </Button>
+          {deleteMsg && (
+            <p className="text-sm text-muted-foreground bg-secondary/30 border border-border/50 rounded-lg px-4 py-3">
+              {SETTINGS_STRINGS.deleteComingSoon}
             </p>
-            <Button
-              variant="outline"
-              className="border-destructive/40 text-destructive hover:bg-destructive/10"
-              onClick={() => setDeleteMsg(true)}
-            >
-              {SETTINGS_STRINGS.deleteAccount}
-            </Button>
-            {deleteMsg && (
-              <p className="text-sm text-muted-foreground bg-secondary/30 border border-border/50 rounded-lg px-4 py-3">
-                {SETTINGS_STRINGS.deleteComingSoon}
-              </p>
-            )}
-          </div>
+          )}
         </Section>
       </div>
     </div>
