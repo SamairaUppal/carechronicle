@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
-import { useUser } from "@clerk/react";
 import {
   MessageSquare,
   FileText,
@@ -84,8 +83,6 @@ function EmptyState({ message }: { message: string }) {
 }
 
 export default function DashboardPage() {
-  const { user } = useUser();
-
   const { data, isLoading } = useQuery<DashboardData>({
     queryKey: ["dashboard"],
     queryFn: async () => {
@@ -93,6 +90,12 @@ export default function DashboardPage() {
       if (!res.ok) throw new Error("Failed to load dashboard");
       return res.json();
     },
+  });
+
+  const { data: dbUser } = useQuery<{ name?: string | null }>({
+    queryKey: ["users/me"],
+    queryFn: () => fetch(`${base}/api/users/me`).then(r => r.json()),
+    staleTime: 30_000,
   });
 
   const quickActions = [
@@ -109,7 +112,7 @@ export default function DashboardPage() {
         {/* Greeting */}
         <div>
           <h1 className="text-2xl md:text-3xl font-bold text-foreground">
-            {greeting(user?.firstName)}
+            {greeting(dbUser?.name)}
           </h1>
           <p className="text-muted-foreground mt-1 text-sm">
             Here's your health overview.
