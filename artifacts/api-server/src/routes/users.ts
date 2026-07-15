@@ -29,13 +29,13 @@ router.post("/users/sync", async (req, res) => {
 
   const { name, email } = parsed.data;
 
-  // Upsert user
+  // Upsert user — on conflict only update email, never overwrite a name the user set
   await db
     .insert(usersTable)
     .values({ id: userId, name: name ?? null, email })
     .onConflictDoUpdate({
       target: usersTable.id,
-      set: { name: name ?? null, email },
+      set: { email },
     });
 
   // Ensure settings row exists
