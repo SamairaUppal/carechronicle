@@ -17,7 +17,8 @@ import * as SplashScreen from 'expo-splash-screen';
 import { ClerkProvider, useAuth } from '@clerk/clerk-expo';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { setBaseUrl } from '@workspace/api-client-react';
-import { setAuthTokenGetter } from '@/lib/api';
+import { setAuthTokenGetter, apiJson } from '@/lib/api';
+import { ThemeProvider, useTheme, type ThemeMode } from '@/context/ThemeContext';
 
 // Set the API base URL immediately — Expo bundles run outside the web proxy
 // so they need an absolute URL to reach the backend.
@@ -42,18 +43,16 @@ const tokenCache = {
   },
 };
 
-// Wires Clerk's getToken into our apiFetch helper and syncs the user with our DB.
+// Wires Clerk's getToken into our apiFetch helper, syncs the user with our DB,
+// and loads the saved theme preference.
 function AuthBridge() {
   const { getToken, isSignedIn } = useAuth();
+  const { setThemeMode } = useTheme();
 
   useEffect(() => {
     setAuthTokenGetter(async () => {
       if (!isSignedIn) return null;
-      try {
-        return await getToken();
-      } catch {
-        return null;
-      }
+      try { return await getToken(); } catch { return null; }
     });
   }, [getToken, isSignedIn]);
 
@@ -63,15 +62,18 @@ function AuthBridge() {
       try {
         const token = await getToken();
         if (!token) return;
+        // Sync user to DB
         await fetch(`https://${process.env.EXPO_PUBLIC_DOMAIN}/api/users/sync`, {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         });
+        // Load saved theme preference
+        const settings = await apiJson<{ theme?: string }>('/api/settings');
+        if (settings.theme === 'light' || settings.theme === 'dark') {
+          setThemeMode(settings.theme as ThemeMode);
+        }
       } catch {
-        // Non-fatal — sync will retry on next sign-in
+        // Non-fatal
       }
     })();
   }, [isSignedIn]);
@@ -134,6 +136,7 @@ export default function RootLayout() {
   }
 
   return (
+    <ThemeProvider>
     <SafeAreaProvider>
       <ClerkProvider publishableKey={clerkKey} tokenCache={tokenCache}>
         <ErrorBoundary>
@@ -148,5 +151,6 @@ export default function RootLayout() {
         </ErrorBoundary>
       </ClerkProvider>
     </SafeAreaProvider>
+    </ThemeProvider>
   );
 }
