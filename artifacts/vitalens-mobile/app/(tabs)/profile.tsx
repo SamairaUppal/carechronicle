@@ -28,7 +28,7 @@ const LANGUAGES = [
 ];
 
 interface UserProfile { id: number; name: string | null; email: string | null; }
-interface UserSettings { language: string; theme: string; }
+interface UserSettings { preferredLanguage: string; theme: string; }
 
 export default function ProfileTab() {
   const colors = useColors();
@@ -76,7 +76,7 @@ export default function ProfileTab() {
 
   useEffect(() => {
     if (settings) {
-      if (settings.language) setPrefLang(settings.language);
+      if (settings.preferredLanguage) setPrefLang(settings.preferredLanguage);
       if (settings.theme === "light" || settings.theme === "dark") {
         setPrefTheme(settings.theme);
       }

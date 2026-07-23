@@ -19,6 +19,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useColors } from "@/hooks/useColors";
+import { useLanguage } from "@/hooks/useLanguage";
 import { apiJson, apiFetch, getAuthToken, getBaseUrl } from "@/lib/api";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -103,6 +104,7 @@ function formatDate(d: string) {
 
 export default function HealthTab() {
   const colors = useColors();
+  const lang = useLanguage();
   const insets = useSafeAreaInsets();
   const qc = useQueryClient();
   const isWeb = Platform.OS === "web";
@@ -160,7 +162,7 @@ export default function HealthTab() {
 
     try {
       const token = await getAuthToken();
-      const url = `${getBaseUrl()}/api/medicines/lookup?lang=en`;
+      const url = `${getBaseUrl()}/api/medicines/lookup?lang=${lang}`;
       const res = await expoFetch(url, {
         method: "POST",
         headers: {
@@ -476,7 +478,7 @@ export default function HealthTab() {
     (async () => {
       try {
         const token = await getAuthToken();
-        const url = `${getBaseUrl()}/api/medicines/lookup?lang=en`;
+        const url = `${getBaseUrl()}/api/medicines/lookup?lang=${lang}`;
         const res = await expoFetch(url, {
           method: "POST",
           headers: {

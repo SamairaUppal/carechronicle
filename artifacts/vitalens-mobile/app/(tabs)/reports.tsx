@@ -18,6 +18,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useColors } from "@/hooks/useColors";
+import { useLanguage } from "@/hooks/useLanguage";
 import { apiJson, apiFetch, getAuthToken, getBaseUrl } from "@/lib/api";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -132,6 +133,7 @@ function ReportCard({ item, onDelete, colors }: { item: ReportEntry; onDelete: (
 
 export default function ReportsTab() {
   const colors = useColors();
+  const lang = useLanguage();
   const insets = useSafeAreaInsets();
   const qc = useQueryClient();
   const isWeb = Platform.OS === "web";
@@ -200,7 +202,6 @@ export default function ReportsTab() {
         type: file.mimeType ?? "application/pdf",
       } as any);
 
-      const lang = "en"; // TODO: use user's saved lang preference
       const res = await expoFetch(`${getBaseUrl()}/api/analyze-report?lang=${lang}`, {
         method: "POST",
         body: formData,

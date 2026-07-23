@@ -2,6 +2,7 @@ import { useLocalSearchParams, Stack } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { fetch } from "expo/fetch";
+import { useLanguage } from "@/hooks/useLanguage";
 import React, { useRef, useState, useEffect } from "react";
 import {
   ActivityIndicator,
@@ -56,6 +57,7 @@ function TypingIndicator({ colors }: { colors: ReturnType<typeof useColors> }) {
 export default function ConversationScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const colors = useColors();
+  const lang = useLanguage();
   const insets = useSafeAreaInsets();
   const isWeb = Platform.OS === "web";
   const [messages, setMessages] = useState<Message[]>([]);
@@ -98,7 +100,7 @@ export default function ConversationScreen() {
     try {
       const token = await getAuthToken();
       const base = getBaseUrl();
-      const response = await fetch(`${base}/api/conversations/${id}/messages`, {
+      const response = await fetch(`${base}/api/conversations/${id}/messages?lang=${lang}`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
