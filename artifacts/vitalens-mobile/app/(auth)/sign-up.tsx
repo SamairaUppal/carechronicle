@@ -1,7 +1,9 @@
-import { useSignUp } from "@clerk/clerk-expo";
+import { useSSO, useSignUp } from "@clerk/clerk-expo";
 import { Ionicons } from "@expo/vector-icons";
+import * as AuthSession from "expo-auth-session";
 import * as Haptics from "expo-haptics";
 import { Link } from "expo-router";
+import * as WebBrowser from "expo-web-browser";
 import React, { useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -16,20 +18,44 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
 
+WebBrowser.maybeCompleteAuthSession();
+
 type Step = "form" | "verify";
 
 export default function SignUpScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { signUp, setActive, isLoaded } = useSignUp();
+  const { startSSOFlow } = useSSO();
   const [step, setStep] = useState<Step>("form");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState("");
   const codeRef = useRef<TextInput>(null);
+
+  async function handleGoogleSignUp() {
+    setGoogleLoading(true);
+    setError("");
+    try {
+      const { createdSessionId, setActive: setActiveSSO } = await startSSOFlow({
+        strategy: "oauth_google",
+        redirectUrl: AuthSession.makeRedirectUri(),
+      });
+      if (createdSessionId && setActiveSSO) {
+        await setActiveSSO({ session: createdSessionId });
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      }
+    } catch (err: unknown) {
+      const e = err as { errors?: { message: string }[] };
+      setError(e.errors?.[0]?.message ?? "Google sign-up failed. Please try again.");
+    } finally {
+      setGoogleLoading(false);
+    }
+  }
 
   async function handleSignUp() {
     if (!isLoaded || !email || !password) return;
@@ -95,6 +121,29 @@ export default function SignUpScreen() {
                   <Text style={styles.errorText}>{error}</Text>
                 </View>
               )}
+
+              {/* Google SSO */}
+              <Pressable
+                style={[styles.googleButton, googleLoading && styles.buttonDisabled]}
+                onPress={handleGoogleSignUp}
+                disabled={googleLoading || loading}
+              >
+                {googleLoading ? (
+                  <ActivityIndicator color={colors.foreground} />
+                ) : (
+                  <>
+                    <GoogleIcon />
+                    <Text style={styles.googleButtonText}>Continue with Google</Text>
+                  </>
+                )}
+              </Pressable>
+
+              {/* Divider */}
+              <View style={styles.divider}>
+                <View style={styles.dividerLine} />
+                <Text style={styles.dividerText}>or</Text>
+                <View style={styles.dividerLine} />
+              </View>
 
               <View style={styles.inputGroup}>
                 <Text style={styles.label}>Email</Text>
@@ -199,6 +248,14 @@ export default function SignUpScreen() {
   );
 }
 
+function GoogleIcon() {
+  return (
+    <View style={{ width: 20, height: 20, marginRight: 10 }}>
+      <Text style={{ fontSize: 16, fontWeight: "700", color: "#4285F4", lineHeight: 20 }}>G</Text>
+    </View>
+  );
+}
+
 function makeStyles(colors: ReturnType<typeof useColors>) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
@@ -211,8 +268,8 @@ function makeStyles(colors: ReturnType<typeof useColors>) {
     },
     appName: { fontSize: 28, fontWeight: "700", color: colors.foreground, fontFamily: "Inter_700Bold" },
     subtitle: { fontSize: 14, color: colors.primary, fontFamily: "Inter_500Medium", marginTop: 2 },
-    form: { gap: 16 },
-    title: { fontSize: 22, fontWeight: "600", color: colors.foreground, fontFamily: "Inter_600SemiBold", marginBottom: 4 },
+    form: { gap: 14 },
+    title: { fontSize: 22, fontWeight: "600", color: colors.foreground, fontFamily: "Inter_600SemiBold", marginBottom: 2 },
     verifyDesc: { fontSize: 14, color: colors.mutedForeground, fontFamily: "Inter_400Regular", marginBottom: 8 },
     errorBox: {
       flexDirection: "row", alignItems: "center", gap: 8,
@@ -220,6 +277,15 @@ function makeStyles(colors: ReturnType<typeof useColors>) {
       padding: 12, borderWidth: 1, borderColor: colors.destructive + "40",
     },
     errorText: { flex: 1, fontSize: 13, color: colors.destructive, fontFamily: "Inter_400Regular" },
+    googleButton: {
+      flexDirection: "row", alignItems: "center", justifyContent: "center",
+      backgroundColor: colors.card, borderRadius: 14,
+      height: 52, borderWidth: 1, borderColor: colors.border,
+    },
+    googleButtonText: { fontSize: 15, fontWeight: "600", color: colors.foreground, fontFamily: "Inter_600SemiBold" },
+    divider: { flexDirection: "row", alignItems: "center", gap: 12 },
+    dividerLine: { flex: 1, height: 1, backgroundColor: colors.border },
+    dividerText: { fontSize: 13, color: colors.mutedForeground, fontFamily: "Inter_400Regular" },
     inputGroup: { gap: 6 },
     label: { fontSize: 13, fontWeight: "500", color: colors.foreground, fontFamily: "Inter_500Medium" },
     inputWrap: {
@@ -235,11 +301,11 @@ function makeStyles(colors: ReturnType<typeof useColors>) {
     eyeBtn: { paddingHorizontal: 14 },
     button: {
       backgroundColor: colors.primary, borderRadius: 14,
-      height: 52, alignItems: "center", justifyContent: "center", marginTop: 4,
+      height: 52, alignItems: "center", justifyContent: "center", marginTop: 2,
     },
     buttonDisabled: { opacity: 0.5 },
     buttonText: { color: "#fff", fontSize: 16, fontWeight: "600", fontFamily: "Inter_600SemiBold" },
-    footer: { flexDirection: "row", justifyContent: "center", marginTop: 8 },
+    footer: { flexDirection: "row", justifyContent: "center", marginTop: 4 },
     footerText: { color: colors.mutedForeground, fontSize: 14, fontFamily: "Inter_400Regular" },
     link: { color: colors.primary, fontSize: 14, fontWeight: "500", fontFamily: "Inter_500Medium" },
   });
