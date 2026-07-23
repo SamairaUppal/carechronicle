@@ -28,7 +28,13 @@ export async function apiFetch(
   };
   if (token) headers["Authorization"] = `Bearer ${token}`;
 
-  return fetch(`${getBaseUrl()}${path}`, { ...init, headers });
+  return fetch(`${getBaseUrl()}${path}`, {
+    ...init,
+    headers,
+    // Prevent conditional requests — React Native fetch doesn't handle 304
+    // (no body) and apiJson would throw on it.
+    cache: "no-store",
+  } as RequestInit);
 }
 
 export async function apiJson<T>(

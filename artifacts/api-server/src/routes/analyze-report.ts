@@ -4,6 +4,7 @@ import { openai, getAssistantId, isReady } from "../lib/openai";
 import { toFile } from "openai";
 import { logger } from "../lib/logger";
 import { getAuth } from "@clerk/express";
+import { requireAuth, type AuthedRequest } from "../middlewares/requireAuth";
 import { db } from "@workspace/db";
 import { reportAnalysesTable } from "@workspace/db/schema";
 
@@ -149,5 +150,91 @@ router.post(
     }
   }
 );
+
+// POST /analyze-report-mobile — accepts { fileId, filename } JSON so mobile
+// clients can upload via native fetch (which handles FormData correctly) and
+// then stream the analysis result separately via expo/fetch.
+router.post("/analyze-report-mobile", requireAuth, async (req: Request, res: Response) => {
+  const { fileId, filename = "report", lang = "en" } = req.body ?? {};
+  if (!fileId) { res.status(400).json({ error: "fileId required" }); return; }
+
+  const langInstruction = LANG_INSTRUCTIONS[lang as string] ?? "";
+  const userId = getAuth(req)?.userId ?? null;
+
+  const assistantId = getAssistantId();
+  if (!isReady() || !assistantId) {
+    res.status(503).json({ error: "Assistant not ready, please retry" });
+    return;
+  }
+
+  res.setHeader("Content-Type", "text/event-stream");
+  res.setHeader("Cache-Control", "no-cache");
+  res.setHeader("Connection", "keep-alive");
+  res.setHeader("X-Accel-Buffering", "no");
+  res.flushHeaders();
+
+  let threadId: string | null = null;
+  try {
+    res.write(`data: ${JSON.stringify({ type: "status", text: "Analyzing report…" })}\n\n`);
+
+    const thread = await openai.beta.threads.create();
+    threadId = thread.id;
+
+    await openai.beta.threads.messages.create(threadId, {
+      role: "user",
+      content: ANALYSIS_PROMPT + langInstruction,
+      attachments: [{ file_id: fileId, tools: [{ type: "file_search" }] }],
+    });
+
+    const stream = openai.beta.threads.runs.stream(threadId, { assistant_id: assistantId });
+    let fullText = "";
+
+    for await (const event of stream) {
+      if (event.event === "thread.message.delta") {
+        const delta = event.data.delta;
+        if (delta.content) {
+          for (const part of delta.content) {
+            if (part.type === "text" && part.text?.value) {
+              fullText += part.text.value;
+              res.write(`data: ${JSON.stringify({ type: "delta", text: part.text.value })}\n\n`);
+            }
+          }
+        }
+      }
+      if (event.event === "thread.message.completed") {
+        const msg = event.data;
+        const textContent = msg.content
+          .filter((c) => c.type === "text")
+          .map((c) => (c.type === "text" ? c.text.value : ""))
+          .join("");
+
+        if (userId && textContent) {
+          try {
+            const [saved] = await db
+              .insert(reportAnalysesTable)
+              .values({ userId, fileName: filename, aiAnalysis: textContent })
+              .returning();
+            res.write(`data: ${JSON.stringify({ type: "done", content: textContent, filename, savedId: saved.id })}\n\n`);
+          } catch {
+            res.write(`data: ${JSON.stringify({ type: "done", content: textContent, filename })}\n\n`);
+          }
+        } else {
+          res.write(`data: ${JSON.stringify({ type: "done", content: textContent, filename })}\n\n`);
+        }
+      }
+      if (event.event === "thread.run.failed") {
+        const run = event.data;
+        res.write(`data: ${JSON.stringify({ type: "error", error: run.last_error?.message ?? "Analysis failed" })}\n\n`);
+      }
+    }
+    res.end();
+  } catch (err) {
+    logger.error({ err }, "Mobile report analysis error");
+    res.write(`data: ${JSON.stringify({ type: "error", error: "Failed to analyze report" })}\n\n`);
+    res.end();
+  } finally {
+    if (threadId) openai.beta.threads.delete(threadId).catch(() => {});
+  }
+});
 
 export default router;

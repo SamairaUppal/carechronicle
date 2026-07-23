@@ -14,6 +14,10 @@ import { initializeAssistant } from "./lib/openai";
 
 const app: Express = express();
 
+// Disable ETag generation — 304 responses have no body and break mobile clients
+// that don't maintain an HTTP cache (React Native fetch returns raw 304).
+app.set("etag", false);
+
 app.use(
   pinoHttp({
     logger,
@@ -45,6 +49,12 @@ app.use(
   })),
 );
 
+// Prevent 304 Not-Modified — mobile clients (React Native fetch) don't maintain
+// an HTTP cache so they receive a 304 with no body, which causes apiJson to throw.
+app.use("/api", (_req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
+  next();
+});
 app.use("/api", router);
 
 // Initialize the OpenAI assistant in the background

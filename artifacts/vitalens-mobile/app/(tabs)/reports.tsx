@@ -195,21 +195,47 @@ export default function ReportsTab() {
 
     try {
       const token = await getAuthToken();
-      const formData = new FormData();
-      formData.append("file", {
+      const authHeader = token ? { Authorization: `Bearer ${token}` } : {};
+
+      // Step 1: Upload file via native fetch — React Native's global fetch handles
+      // {uri, name, type} FormData objects correctly (expo/fetch does not).
+      setStatusMsg("Uploading document…");
+      const uploadForm = new FormData();
+      uploadForm.append("file", {
         uri: file.uri,
         name: file.name,
         type: file.mimeType ?? "application/pdf",
       } as any);
 
-      const res = await expoFetch(`${getBaseUrl()}/api/analyze-report?lang=${lang}`, {
+      const uploadRes = await fetch(`${getBaseUrl()}/api/upload`, {
         method: "POST",
-        body: formData,
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: uploadForm,
+        headers: authHeader as Record<string, string>,
+      });
+
+      if (!uploadRes.ok) {
+        const err = await uploadRes.text().catch(() => "");
+        throw new Error(err || `Upload failed (${uploadRes.status})`);
+      }
+
+      const { fileId, filename: uploadedName } = await uploadRes.json() as {
+        fileId: string;
+        filename: string;
+      };
+
+      // Step 2: Stream analysis via expo/fetch (which supports getReader for SSE).
+      setStatusMsg("Analyzing report…");
+      const res = await expoFetch(`${getBaseUrl()}/api/analyze-report-mobile`, {
+        method: "POST",
+        body: JSON.stringify({ fileId, filename: uploadedName ?? file.name, lang }),
+        headers: {
+          "Content-Type": "application/json",
+          ...authHeader,
+        },
       });
 
       if (!res.ok) {
-        throw new Error(`Upload failed (${res.status})`);
+        throw new Error(`Analysis failed (${res.status})`);
       }
 
       setUploadStatus("analyzing");
