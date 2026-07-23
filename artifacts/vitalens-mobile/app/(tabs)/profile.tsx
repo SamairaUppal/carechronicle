@@ -22,9 +22,9 @@ import { apiJson, apiFetch } from "@/lib/api";
 
 const LANGUAGES = [
   { code: "en", native: "English", flag: "🇺🇸" },
+  { code: "hi", native: "हिन्दी", flag: "🇮🇳" },
   { code: "es", native: "Español", flag: "🇪🇸" },
-  { code: "fr", native: "Français", flag: "🇫🇷" },
-  { code: "de", native: "Deutsch", flag: "🇩🇪" },
+  { code: "zh", native: "中文", flag: "🇨🇳" },
 ];
 
 interface UserProfile { id: number; name: string | null; email: string | null; }

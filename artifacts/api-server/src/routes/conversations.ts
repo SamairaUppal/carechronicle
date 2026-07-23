@@ -5,7 +5,7 @@ import {
   messagesTable,
   insertMessageSchema,
 } from "@workspace/db/schema";
-import { eq, and, desc } from "drizzle-orm";
+import { eq, and, desc, inArray } from "drizzle-orm";
 import { requireAuth, type AuthedRequest } from "../middlewares/requireAuth";
 import { openai, getAssistantId } from "../lib/openai";
 import { z } from "zod";
@@ -19,7 +19,7 @@ const LANG_INSTRUCTIONS: Record<string, string> = {
   zh: "\n\nIMPORTANT: Respond entirely in Simplified Chinese (简体中文).",
 };
 
-// GET /api/conversations — list all conversations for user
+// GET /api/conversations — list all conversations for user, with last message preview
 router.get("/conversations", requireAuth, async (req, res) => {
   const userId = (req as AuthedRequest).userId;
   const convos = await db
@@ -27,7 +27,36 @@ router.get("/conversations", requireAuth, async (req, res) => {
     .from(conversationsTable)
     .where(eq(conversationsTable.userId, userId))
     .orderBy(desc(conversationsTable.updatedAt));
-  res.json(convos);
+
+  if (convos.length === 0) { res.json([]); return; }
+
+  // Fetch last message for each conversation in one query
+  const allMessages = await db
+    .select({
+      conversationId: messagesTable.conversationId,
+      content: messagesTable.content,
+      role: messagesTable.role,
+      createdAt: messagesTable.createdAt,
+    })
+    .from(messagesTable)
+    .where(inArray(messagesTable.conversationId, convos.map((c) => c.id)))
+    .orderBy(desc(messagesTable.createdAt));
+
+  // Keep only the first (most recent) message per conversation
+  const lastMsgMap = new Map<number, { content: string; role: string }>();
+  for (const msg of allMessages) {
+    if (!lastMsgMap.has(msg.conversationId)) {
+      lastMsgMap.set(msg.conversationId, { content: msg.content, role: msg.role });
+    }
+  }
+
+  res.json(
+    convos.map((c) => ({
+      ...c,
+      lastMessage: lastMsgMap.get(c.id)?.content ?? null,
+      lastMessageRole: lastMsgMap.get(c.id)?.role ?? null,
+    }))
+  );
 });
 
 // POST /api/conversations — create a new conversation + OpenAI thread
