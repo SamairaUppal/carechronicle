@@ -1,2 +1,3 @@
 - [Clerk auth setup](clerk-auth-setup.md) — VitaLens uses Replit-managed Clerk; cookie-based on web; proxy middleware required in api-server.
 - [User account system](user-account-system.md) — Full DB schema + API routes; Clerk userId FK for all user data; conversations replace /api/threads.
+- [Mobile Expo peer deps](mobile-expo-peer-deps.md) — @clerk/clerk-expo requires expo-auth-session and expo-web-browser as explicit deps; use AsyncStorage not expo-secure-store for token cache.

@@ -1,0 +1,188 @@
+import { useSignIn } from "@clerk/clerk-expo";
+import { Ionicons } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
+import { Link } from "expo-router";
+import React, { useState } from "react";
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useColors } from "@/hooks/useColors";
+
+export default function SignInScreen() {
+  const colors = useColors();
+  const insets = useSafeAreaInsets();
+  const { signIn, setActive, isLoaded } = useSignIn();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  async function handleSignIn() {
+    if (!isLoaded || !email || !password) return;
+    setLoading(true);
+    setError("");
+    try {
+      const result = await signIn.create({
+        identifier: email.trim(),
+        password,
+      });
+      if (result.status === "complete") {
+        await setActive({ session: result.createdSessionId });
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      } else {
+        setError("Sign in incomplete. Please try again.");
+      }
+    } catch (err: unknown) {
+      const e = err as { errors?: { message: string }[] };
+      setError(e.errors?.[0]?.message ?? "Sign in failed. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const styles = makeStyles(colors);
+
+  return (
+    <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+      <KeyboardAvoidingView
+        style={styles.inner}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
+        <View style={styles.header}>
+          <View style={styles.logo}>
+            <Ionicons name="eye-outline" size={32} color={colors.primary} />
+          </View>
+          <Text style={styles.appName}>VitaLens</Text>
+          <Text style={styles.subtitle}>Medical AI</Text>
+        </View>
+
+        <View style={styles.form}>
+          <Text style={styles.title}>Welcome back</Text>
+
+          {!!error && (
+            <View style={styles.errorBox}>
+              <Ionicons name="alert-circle" size={16} color={colors.destructive} />
+              <Text style={styles.errorText}>{error}</Text>
+            </View>
+          )}
+
+          <View style={styles.inputGroup}>
+            <Text style={styles.label}>Email</Text>
+            <View style={styles.inputWrap}>
+              <Ionicons name="mail-outline" size={18} color={colors.mutedForeground} style={styles.inputIcon} />
+              <TextInput
+                style={styles.input}
+                value={email}
+                onChangeText={setEmail}
+                placeholder="you@example.com"
+                placeholderTextColor={colors.mutedForeground}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+            </View>
+          </View>
+
+          <View style={styles.inputGroup}>
+            <Text style={styles.label}>Password</Text>
+            <View style={styles.inputWrap}>
+              <Ionicons name="lock-closed-outline" size={18} color={colors.mutedForeground} style={styles.inputIcon} />
+              <TextInput
+                style={[styles.input, { flex: 1 }]}
+                value={password}
+                onChangeText={setPassword}
+                placeholder="Password"
+                placeholderTextColor={colors.mutedForeground}
+                secureTextEntry={!showPassword}
+                autoCapitalize="none"
+              />
+              <Pressable onPress={() => setShowPassword(!showPassword)} style={styles.eyeBtn}>
+                <Ionicons
+                  name={showPassword ? "eye-off-outline" : "eye-outline"}
+                  size={18}
+                  color={colors.mutedForeground}
+                />
+              </Pressable>
+            </View>
+          </View>
+
+          <Pressable
+            style={[styles.button, (loading || !email || !password) && styles.buttonDisabled]}
+            onPress={handleSignIn}
+            disabled={loading || !email || !password}
+          >
+            {loading ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <Text style={styles.buttonText}>Sign In</Text>
+            )}
+          </Pressable>
+
+          <View style={styles.footer}>
+            <Text style={styles.footerText}>Don't have an account? </Text>
+            <Link href="/(auth)/sign-up" asChild>
+              <Pressable>
+                <Text style={styles.link}>Sign up</Text>
+              </Pressable>
+            </Link>
+          </View>
+        </View>
+      </KeyboardAvoidingView>
+    </View>
+  );
+}
+
+function makeStyles(colors: ReturnType<typeof useColors>) {
+  return StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.background },
+    inner: { flex: 1, justifyContent: "center", paddingHorizontal: 28 },
+    header: { alignItems: "center", marginBottom: 40 },
+    logo: {
+      width: 72, height: 72, borderRadius: 20,
+      backgroundColor: colors.primary + "22",
+      alignItems: "center", justifyContent: "center", marginBottom: 12,
+    },
+    appName: { fontSize: 28, fontWeight: "700", color: colors.foreground, fontFamily: "Inter_700Bold" },
+    subtitle: { fontSize: 14, color: colors.primary, fontFamily: "Inter_500Medium", marginTop: 2 },
+    form: { gap: 16 },
+    title: { fontSize: 22, fontWeight: "600", color: colors.foreground, fontFamily: "Inter_600SemiBold", marginBottom: 4 },
+    errorBox: {
+      flexDirection: "row", alignItems: "center", gap: 8,
+      backgroundColor: colors.destructive + "18",
+      borderRadius: 10, padding: 12, borderWidth: 1,
+      borderColor: colors.destructive + "40",
+    },
+    errorText: { flex: 1, fontSize: 13, color: colors.destructive, fontFamily: "Inter_400Regular" },
+    inputGroup: { gap: 6 },
+    label: { fontSize: 13, fontWeight: "500", color: colors.foreground, fontFamily: "Inter_500Medium" },
+    inputWrap: {
+      flexDirection: "row", alignItems: "center",
+      backgroundColor: colors.card, borderRadius: 12,
+      borderWidth: 1, borderColor: colors.border,
+    },
+    inputIcon: { paddingLeft: 14 },
+    input: {
+      flex: 1, height: 50, paddingHorizontal: 12,
+      color: colors.foreground, fontSize: 15, fontFamily: "Inter_400Regular",
+    },
+    eyeBtn: { paddingHorizontal: 14 },
+    button: {
+      backgroundColor: colors.primary, borderRadius: 14,
+      height: 52, alignItems: "center", justifyContent: "center", marginTop: 4,
+    },
+    buttonDisabled: { opacity: 0.5 },
+    buttonText: { color: "#fff", fontSize: 16, fontWeight: "600", fontFamily: "Inter_600SemiBold" },
+    footer: { flexDirection: "row", justifyContent: "center", marginTop: 8 },
+    footerText: { color: colors.mutedForeground, fontSize: 14, fontFamily: "Inter_400Regular" },
+    link: { color: colors.primary, fontSize: 14, fontWeight: "500", fontFamily: "Inter_500Medium" },
+  });
+}
