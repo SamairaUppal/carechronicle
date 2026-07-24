@@ -72,6 +72,11 @@ export default defineConfig({
     fs: {
       strict: true,
     },
+    headers: {
+      // Prevent the browser from caching index.html so name/asset changes
+      // are picked up immediately without a hard refresh.
+      'Cache-Control': 'no-store',
+    },
   },
   preview: {
     port,
