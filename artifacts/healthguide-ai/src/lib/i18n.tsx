@@ -154,7 +154,7 @@ const T = {
       title: "CareChronicle",
       subtitle: "आपका जानकार और शांत चिकित्सा सहायक। आज आपके स्वास्थ्य के बारे में क्या समझने में मदद करूँ?",
       placeholder: "अपने लक्षण, लैब परिणाम, या दवाओं के बारे में पूछें...",
-      disclaimer: "VitaLens से गलती हो सकती है। हमेशा डॉक्टर से परामर्श लें।",
+      disclaimer: "CareChronicle से गलती हो सकती है। हमेशा डॉक्टर से परामर्श लें।",
       thinking: "सोच रहा हूँ...",
       reference: "संदर्भ",
       documentAttached: "दस्तावेज़ संलग्न",
@@ -273,7 +273,7 @@ const T = {
       title: "CareChronicle",
       subtitle: "Tu asistente médico tranquilo y experto. ¿Cómo puedo ayudarte a entender tu salud hoy?",
       placeholder: "Pregunta sobre tus síntomas, resultados de laboratorio o medicamentos...",
-      disclaimer: "VitaLens puede cometer errores. Consulta siempre a tu médico.",
+      disclaimer: "CareChronicle puede cometer errores. Consulta siempre a tu médico.",
       thinking: "Pensando...",
       reference: "Referencia",
       documentAttached: "Documento adjunto",
@@ -392,7 +392,7 @@ const T = {
       title: "CareChronicle",
       subtitle: "您的专业健康助手。今天我能帮您了解哪些健康信息？",
       placeholder: "询问您的症状、化验结果或药物...",
-      disclaimer: "VitaLens 可能出错。请务必咨询医生。",
+      disclaimer: "CareChronicle 可能出错。请务必咨询医生。",
       thinking: "思考中...",
       reference: "参考",
       documentAttached: "已附加文件",
@@ -516,13 +516,13 @@ const I18nContext = createContext<I18nContextValue | null>(null);
 
 export function I18nProvider({ children }: { children: React.ReactNode }) {
   const [lang, setLangState] = useState<Lang>(() => {
-    const stored = localStorage.getItem("healthguide-lang");
+    const stored = localStorage.getItem("carechronicle-lang") ?? localStorage.getItem("healthguide-lang");
     return (stored as Lang) || "en";
   });
 
   const setLang = (l: Lang) => {
     setLangState(l);
-    localStorage.setItem("healthguide-lang", l);
+    localStorage.setItem("carechronicle-lang", l);
   };
 
   const t = T[lang] as Translations;
