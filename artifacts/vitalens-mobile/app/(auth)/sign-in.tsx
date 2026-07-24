@@ -87,7 +87,7 @@ export default function SignInScreen() {
           <View style={styles.logo}>
             <Ionicons name="eye-outline" size={32} color={colors.primary} />
           </View>
-          <Text style={styles.appName}>VitaLens</Text>
+          <Text style={styles.appName}>CareChronicle</Text>
           <Text style={styles.subtitle}>Medical AI</Text>
         </View>
 

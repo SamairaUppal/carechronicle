@@ -18,7 +18,7 @@ export default function LandingPage() {
       <header className="flex items-center justify-between px-6 md:px-12 h-16 border-b border-border/30">
         <div className="flex items-center gap-2 font-bold text-lg text-primary">
           <Aperture className="w-5 h-5" />
-          <span>VitaLens</span>
+          <span>CareChronicle</span>
         </div>
         <div className="flex items-center gap-3">
           <Link

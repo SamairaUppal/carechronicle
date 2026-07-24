@@ -1,4 +1,4 @@
-# HealthGuide AI
+# CareChronicle
 
 An AI-powered health literacy assistant that helps users understand complex medical information — lab results, diagnoses, medications, and research papers — in plain language.
 

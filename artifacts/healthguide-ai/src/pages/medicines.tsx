@@ -182,7 +182,7 @@ export default function MedicinesPage() {
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const saved = localStorage.getItem("vitalens-medicine-history");
+    const saved = localStorage.getItem("carechronicle-medicine-history");
     if (saved) {
       try {
         setRecentSearches(JSON.parse(saved));
@@ -211,7 +211,7 @@ export default function MedicinesPage() {
     setRecentSearches(prev => {
       const filtered = prev.filter(t => t.toLowerCase() !== cleanTerm.toLowerCase());
       const next = [cleanTerm, ...filtered].slice(0, 6);
-      localStorage.setItem("vitalens-medicine-history", JSON.stringify(next));
+      localStorage.setItem("carechronicle-medicine-history", JSON.stringify(next));
       return next;
     });
   };

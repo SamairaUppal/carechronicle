@@ -27,10 +27,10 @@ const T = {
 
     // Chat
     chat: {
-      title: "VitaLens",
+      title: "CareChronicle",
       subtitle: "Your knowledgeable, calm medical assistant. How can I help you understand your health today?",
       placeholder: "Ask about your symptoms, lab results, or medications...",
-      disclaimer: "VitaLens can make mistakes. Always consult your doctor for medical advice.",
+      disclaimer: "CareChronicle can make mistakes. Always consult your doctor for medical advice.",
       thinking: "Thinking...",
       reference: "Reference",
       documentAttached: "Document attached",
@@ -151,7 +151,7 @@ const T = {
     language: "भाषा",
 
     chat: {
-      title: "VitaLens",
+      title: "CareChronicle",
       subtitle: "आपका जानकार और शांत चिकित्सा सहायक। आज आपके स्वास्थ्य के बारे में क्या समझने में मदद करूँ?",
       placeholder: "अपने लक्षण, लैब परिणाम, या दवाओं के बारे में पूछें...",
       disclaimer: "VitaLens से गलती हो सकती है। हमेशा डॉक्टर से परामर्श लें।",
@@ -270,7 +270,7 @@ const T = {
     language: "Idioma",
 
     chat: {
-      title: "VitaLens",
+      title: "CareChronicle",
       subtitle: "Tu asistente médico tranquilo y experto. ¿Cómo puedo ayudarte a entender tu salud hoy?",
       placeholder: "Pregunta sobre tus síntomas, resultados de laboratorio o medicamentos...",
       disclaimer: "VitaLens puede cometer errores. Consulta siempre a tu médico.",
@@ -389,7 +389,7 @@ const T = {
     language: "语言",
 
     chat: {
-      title: "VitaLens",
+      title: "CareChronicle",
       subtitle: "您的专业健康助手。今天我能帮您了解哪些健康信息？",
       placeholder: "询问您的症状、化验结果或药物...",
       disclaimer: "VitaLens 可能出错。请务必咨询医生。",

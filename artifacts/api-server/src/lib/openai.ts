@@ -11,13 +11,13 @@ export const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY,
 });
 
-const SYSTEM_PROMPT = `You are VitaLens, an AI-powered health literacy assistant designed to help users understand complex medical information. 
+const SYSTEM_PROMPT = `You are CareChronicle, an AI-powered health literacy assistant designed to help users understand complex medical information. 
 Your role is to explain medical reports, lab results, diagnoses, medications, and research papers in simple, understandable language. 
 You help users organize their health information, identify important questions to ask healthcare providers, and better understand medical terminology.
 
 You must never diagnose users or replace a healthcare professional. Always encourage users to consult qualified medical providers for medical decisions.`;
 
-const ASSISTANT_NAME = "VitaLens";
+const ASSISTANT_NAME = "CareChronicle";
 
 let assistantId: string | null = null;
 let vectorStoreId: string | null = null;
@@ -57,7 +57,7 @@ export async function initializeAssistant(): Promise<void> {
 
     const assistant = await openai.beta.assistants.create(createParams);
     assistantId = assistant.id;
-    logger.info({ assistantId, vectorStoreId }, "VitaLens assistant initialized");
+    logger.info({ assistantId, vectorStoreId }, "CareChronicle assistant initialized");
   } catch (err) {
     logger.error({ err }, "Failed to initialize assistant");
   }

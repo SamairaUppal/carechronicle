@@ -124,7 +124,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <div className="h-16 flex items-center px-6 border-b border-border/50">
           <Link href="/dashboard" className="flex items-center gap-2 font-semibold text-lg text-primary tracking-tight">
             <Aperture className="w-5 h-5" />
-            <span>VitaLens</span>
+            <span>CareChronicle</span>
           </Link>
         </div>
         <nav className="flex-1 px-4 py-6 space-y-1 overflow-y-auto">
@@ -180,7 +180,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <header className="md:hidden h-14 flex items-center justify-between px-4 border-b bg-card border-border/50 shrink-0">
           <Link href="/dashboard" className="flex items-center gap-2 font-semibold text-primary">
             <Aperture className="w-5 h-5" />
-            <span>VitaLens</span>
+            <span>CareChronicle</span>
           </Link>
           <div className="flex items-center gap-1">
             <MobileLangPicker />

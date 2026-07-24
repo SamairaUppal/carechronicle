@@ -181,7 +181,7 @@ function AppRoutes() {
       signUpUrl={`${basePath}/sign-up`}
       localization={{
         signIn: {
-          start: { title: "Welcome back", subtitle: "Sign in to your VitaLens account" },
+          start: { title: "Welcome back", subtitle: "Sign in to your CareChronicle account" },
         },
         signUp: {
           start: { title: "Create your account", subtitle: "Start understanding your health today" },
@@ -229,7 +229,7 @@ function AppRoutes() {
 
 function App() {
   return (
-    <ThemeProvider defaultTheme="dark" storageKey="healthguide-theme">
+    <ThemeProvider defaultTheme="dark" storageKey="carechronicle-theme">
       <I18nProvider>
         <WouterRouter base={basePath}>
           <AppRoutes />

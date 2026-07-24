@@ -208,7 +208,7 @@ export default function ConversationScreen() {
               !isLoading ? (
                 <View style={styles.emptyWrap}>
                   <View style={styles.emptyIcon}><Ionicons name="eye-outline" size={32} color={colors.primary} /></View>
-                  <Text style={styles.emptyTitle}>VitaLens Medical AI</Text>
+                  <Text style={styles.emptyTitle}>CareChronicle Medical AI</Text>
                   <Text style={styles.emptyText}>Ask me anything about your health, medications, or lab results.</Text>
                 </View>
               ) : null

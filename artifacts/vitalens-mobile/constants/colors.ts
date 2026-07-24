@@ -1,5 +1,5 @@
 /**
- * VitaLens design tokens — synced from the web artifact's index.css.
+ * CareChronicle design tokens — synced from the web artifact's index.css.
  * Primary: teal (#1B9898 light / #1FADAD dark)
  * Background: white / deep navy
  */
