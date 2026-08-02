@@ -276,10 +276,10 @@ export default function ChatPage() {
   const onFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files?.[0]) {
       const file = e.target.files[0];
-      const valid = ["application/pdf", "application/msword",
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/plain",
-        "image/jpeg", "image/png", "image/webp", "image/gif", "image/bmp", "image/tiff"];
-      if (!valid.includes(file.type)) { alert(t.chat.errorFileType); return; }
+      const isImage = file.type.startsWith("image/");
+      const isDoc = ["application/pdf", "application/msword",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/plain"].includes(file.type);
+      if (!isImage && !isDoc) { alert(t.chat.errorFileType); return; }
       setSelectedFile(file);
     }
   };
@@ -412,7 +412,7 @@ export default function ChatPage() {
               </div>
             )}
             <div className="relative flex items-center shadow-lg rounded-full bg-card border">
-              <input type="file" ref={fileInputRef} className="hidden" onChange={onFileSelect} accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg,.webp,.gif,.bmp,.tiff" />
+              <input type="file" ref={fileInputRef} className="hidden" onChange={onFileSelect} accept=".pdf,.doc,.docx,.txt,image/*" />
               <Button
                 type="button" variant="ghost" size="icon"
                 className="ml-2 rounded-full text-muted-foreground hover:text-primary shrink-0"

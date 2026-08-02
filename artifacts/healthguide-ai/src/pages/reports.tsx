@@ -264,10 +264,11 @@ export default function ReportsPage() {
   }, [fullText, status]);
 
   const handleFile = (selectedFile: File) => {
-    const validTypes = ["application/pdf", "application/msword",
+    const isImage = selectedFile.type.startsWith("image/");
+    const isDoc = ["application/pdf", "application/msword",
       "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      "text/plain", "image/jpeg", "image/png", "image/webp", "image/gif", "image/bmp", "image/tiff"];
-    if (!validTypes.includes(selectedFile.type)) { alert(t.reports.errorFileType); return; }
+      "text/plain"].includes(selectedFile.type);
+    if (!isImage && !isDoc) { alert(t.reports.errorFileType); return; }
     setFile(selectedFile);
     startAnalysis(selectedFile);
   };
@@ -367,7 +368,7 @@ export default function ReportsPage() {
                 onDrop={e => { e.preventDefault(); setIsDragging(false); if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]); }}
                 onClick={() => fileInputRef.current?.click()}
               >
-                <input type="file" ref={fileInputRef} className="hidden" onChange={e => { if (e.target.files?.[0]) handleFile(e.target.files[0]); }} accept=".pdf,.doc,.docx,.txt,image/jpeg,image/png" />
+                <input type="file" ref={fileInputRef} className="hidden" onChange={e => { if (e.target.files?.[0]) handleFile(e.target.files[0]); }} accept=".pdf,.doc,.docx,.txt,image/*" />
                 <div className="w-20 h-20 bg-secondary rounded-full flex items-center justify-center mx-auto mb-6 shadow-sm">
                   <UploadCloud className="w-10 h-10 text-muted-foreground" />
                 </div>
