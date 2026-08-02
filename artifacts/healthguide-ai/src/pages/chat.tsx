@@ -165,7 +165,9 @@ export default function ChatPage() {
     }
 
     let fileIdToAttach: string | null = null;
+    let fileIsImage = false;
     if (selectedFile) {
+      fileIsImage = selectedFile.type.startsWith("image/");
       fileIdToAttach = await handleFileUpload(selectedFile);
       setSelectedFile(null);
     }
@@ -194,7 +196,11 @@ export default function ChatPage() {
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ content, fileIds: fileIdToAttach ? [fileIdToAttach] : [] }),
+          body: JSON.stringify({
+            content,
+            fileIds: fileIdToAttach && !fileIsImage ? [fileIdToAttach] : [],
+            imageFileIds: fileIdToAttach && fileIsImage ? [fileIdToAttach] : [],
+          }),
         }
       );
 

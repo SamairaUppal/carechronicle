@@ -141,12 +141,13 @@ router.post("/conversations/:id/messages", requireAuth, async (req, res) => {
   const MsgSchema = z.object({
     content: z.string().min(1),
     fileIds: z.array(z.string()).optional().default([]),
+    imageFileIds: z.array(z.string()).optional().default([]),
   });
 
   const parsed = MsgSchema.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: "Invalid body" }); return; }
 
-  const { content, fileIds } = parsed.data;
+  const { content, fileIds, imageFileIds } = parsed.data;
 
   const [convo] = await db
     .select()
@@ -186,11 +187,23 @@ router.post("/conversations/:id/messages", requireAuth, async (req, res) => {
     ? fileIds.map((fid) => ({ file_id: fid, tools: [{ type: "file_search" as const }] }))
     : undefined;
 
-  await openai.beta.threads.messages.create(convo.openaiThreadId, {
-    role: "user",
-    content: userContent,
-    ...(attachments ? { attachments } : {}),
-  });
+  if (imageFileIds.length > 0) {
+    // Use vision content blocks for images
+    await openai.beta.threads.messages.create(convo.openaiThreadId, {
+      role: "user",
+      content: [
+        ...imageFileIds.map((fid) => ({ type: "image_file" as const, image_file: { file_id: fid } })),
+        { type: "text" as const, text: userContent },
+      ],
+      ...(attachments ? { attachments } : {}),
+    });
+  } else {
+    await openai.beta.threads.messages.create(convo.openaiThreadId, {
+      role: "user",
+      content: userContent,
+      ...(attachments ? { attachments } : {}),
+    });
+  }
 
   // Stream the run
   res.setHeader("Content-Type", "text/event-stream");

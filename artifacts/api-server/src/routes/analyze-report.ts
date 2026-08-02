@@ -77,6 +77,7 @@ router.post(
         req.file.originalname
       );
 
+      const isImage = req.file.mimetype.startsWith("image/");
       const uploaded = await openai.files.create({ file, purpose: "assistants" });
       uploadedFileId = uploaded.id;
 
@@ -85,11 +86,21 @@ router.post(
       const thread = await openai.beta.threads.create();
       threadId = thread.id;
 
-      await openai.beta.threads.messages.create(threadId, {
-        role: "user",
-        content: ANALYSIS_PROMPT + langInstruction,
-        attachments: [{ file_id: uploadedFileId, tools: [{ type: "file_search" }] }],
-      });
+      if (isImage) {
+        await openai.beta.threads.messages.create(threadId, {
+          role: "user",
+          content: [
+            { type: "image_file", image_file: { file_id: uploadedFileId } },
+            { type: "text", text: ANALYSIS_PROMPT + langInstruction },
+          ],
+        });
+      } else {
+        await openai.beta.threads.messages.create(threadId, {
+          role: "user",
+          content: ANALYSIS_PROMPT + langInstruction,
+          attachments: [{ file_id: uploadedFileId, tools: [{ type: "file_search" }] }],
+        });
+      }
 
       const stream = openai.beta.threads.runs.stream(threadId, { assistant_id: assistantId });
 
