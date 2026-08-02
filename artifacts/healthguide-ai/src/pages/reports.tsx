@@ -266,7 +266,7 @@ export default function ReportsPage() {
   const handleFile = (selectedFile: File) => {
     const validTypes = ["application/pdf", "application/msword",
       "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      "text/plain", "image/jpeg", "image/png"];
+      "text/plain", "image/jpeg", "image/png", "image/webp", "image/gif", "image/bmp", "image/tiff"];
     if (!validTypes.includes(selectedFile.type)) { alert(t.reports.errorFileType); return; }
     setFile(selectedFile);
     startAnalysis(selectedFile);

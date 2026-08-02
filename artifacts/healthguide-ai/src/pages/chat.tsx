@@ -277,7 +277,8 @@ export default function ChatPage() {
     if (e.target.files?.[0]) {
       const file = e.target.files[0];
       const valid = ["application/pdf", "application/msword",
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/plain"];
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/plain",
+        "image/jpeg", "image/png", "image/webp", "image/gif", "image/bmp", "image/tiff"];
       if (!valid.includes(file.type)) { alert(t.chat.errorFileType); return; }
       setSelectedFile(file);
     }
