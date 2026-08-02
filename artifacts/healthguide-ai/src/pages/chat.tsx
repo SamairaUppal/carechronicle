@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
-  Send, Paperclip, FileText, ChevronDown, ChevronUp, AlertCircle, Loader2,
+  Send, Paperclip, FileText, ImageIcon, ChevronDown, ChevronUp, AlertCircle, Loader2,
   Aperture, PlusSquare, MessageSquare, Trash2, ChevronLeft, ChevronRight,
 } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
@@ -402,14 +402,16 @@ export default function ChatPage() {
             {selectedFile && (
               <div className="absolute -top-12 left-0 right-0 flex items-center">
                 <Badge variant="secondary" className="px-3 py-1.5 flex items-center gap-2 shadow-sm border">
-                  <FileText className="w-3.5 h-3.5 text-primary" />
+                  {selectedFile && /\.(png|jpe?g|webp|gif|bmp|tiff)$/i.test(selectedFile.name)
+                    ? <ImageIcon className="w-3.5 h-3.5 text-primary" />
+                    : <FileText className="w-3.5 h-3.5 text-primary" />}
                   <span className="truncate max-w-[200px] text-xs">{selectedFile.name}</span>
                   <button onClick={() => setSelectedFile(null)} className="ml-1 text-muted-foreground hover:text-foreground">&times;</button>
                 </Badge>
               </div>
             )}
             <div className="relative flex items-center shadow-lg rounded-full bg-card border">
-              <input type="file" ref={fileInputRef} className="hidden" onChange={onFileSelect} accept=".pdf,.doc,.docx,.txt" />
+              <input type="file" ref={fileInputRef} className="hidden" onChange={onFileSelect} accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg,.webp,.gif,.bmp,.tiff" />
               <Button
                 type="button" variant="ghost" size="icon"
                 className="ml-2 rounded-full text-muted-foreground hover:text-primary shrink-0"
